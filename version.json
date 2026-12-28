@@ -1,6 +1,6 @@
 {
-  "version": "0.1.1",
-  "name": "RULLANDE START",
+  "version": "0.1.2",
+  "name": "TÄT KLUNGA",
   "shell": "06a3e7d3f198",
-  "notes": "Spelet uppdaterar sig självt och visar vad som är nytt här i lobbyn."
+  "notes": "Omstarten efter en uppdatering provas nu automatiskt på Windows och Mac."
 }
