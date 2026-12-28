@@ -66,6 +66,11 @@ func _ready() -> void:
 	side.add_child(t)
 	_ver = Brand.label("VERSION " + Boot.title(Boot.current), 20, Brand.CHALK)
 	_at(_ver, 0.76, 0.92, 0.98, 0.96)
+	if Boot.current.get("notes"):
+		var news := Brand.label("NYTT: " + str(Boot.current.notes), 17, Brand.DIM)
+		news.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		news.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		_at(news, 0.76, 0.62, 0.96, 0.79)
 	_upd = _btn("", Updates.act)
 	_at(_upd, 0.76, 0.81, 0.97, 0.88)
 	Updates.poke()

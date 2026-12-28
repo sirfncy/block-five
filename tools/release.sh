@@ -23,7 +23,7 @@ wait $A || { cat "$L/a"; stop "röktestet"; }; wait $B || { cat "$L/b"; stop "on
 
 echo "2/4 Bygger $V…"
 SHELL_ID="$(python3 tools/make_update.py shell)"
-python3 -I -c 'import json,sys;json.dump(dict(zip(("version","name","shell"),sys.argv[1:])),open("version.json","w"),ensure_ascii=False,indent=2)' "$V" "$NAME" "$SHELL_ID"
+python3 -I -c 'import json,sys;json.dump(dict(zip(("version","name","shell","notes"),sys.argv[1:])),open("version.json","w"),ensure_ascii=False,indent=2)' "$V" "$NAME" "$SHELL_ID" "$NOTES"
 sed -i '' -E "s/^(application\/(short_)?version)=.*/\1=\"$V\"/; s/^(application\/(file|product)_version)=.*/\1=\"$V.0\"/" export_presets.cfg
 ./tools/export.sh windows || undo "Windows-exporten"
 ./tools/export.sh mac || undo "Mac-exporten"
