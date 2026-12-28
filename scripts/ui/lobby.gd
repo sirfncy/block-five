@@ -12,6 +12,8 @@ var _start: Button
 var _net: Label
 var _online: Button
 var panel: OnlinePanel
+var _ver: Label
+var _upd: Button
 
 
 func _ready() -> void:
@@ -62,6 +64,11 @@ func _ready() -> void:
 	side.add_child(Brand.label(Phones.url.trim_prefix("http://") if Phones.port else "INGEN LEDIG PORT", 24, Brand.SPRAY[1]))
 	var t := Brand.label("Skanna med kameran.\nMobilen måste vara på samma wifi\nsom den här datorn.", 17, Brand.DIM)
 	side.add_child(t)
+	_ver = Brand.label("VERSION " + Boot.title(Boot.current), 20, Brand.CHALK)
+	_at(_ver, 0.76, 0.92, 0.98, 0.96)
+	_upd = _btn("", Updates.act)
+	_at(_upd, 0.76, 0.81, 0.97, 0.88)
+	Updates.poke()
 	Players.roster_changed.connect(_refresh)
 	Phones.clients_changed.connect(_refresh)
 	Quality.changed.connect(_refresh)
@@ -71,6 +78,12 @@ func _ready() -> void:
 	_start.grab_focus()
 	Phones.set_screen("lobby")
 	Sfx.music("menu_100")
+
+
+func _process(_dt: float) -> void:
+	_upd.visible = Updates.state != ""
+	_upd.disabled = Updates.state == "loading"
+	_upd.text = Updates.text()
 
 
 func _at(c: Control, l: float, t: float, r: float, b: float) -> void:

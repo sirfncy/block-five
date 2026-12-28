@@ -3,54 +3,65 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BLOCK FIVE: ZOMBIE RUN</title>
+<meta name="description" content="Bygg en lådbil, kör fem varv och håll undan för svärmen. Gratis för Windows och Mac. 18+.">
+<meta property="og:title" content="BLOCK FIVE: ZOMBIE RUN">
+<meta property="og:description" content="5 laps. Untested rigs. Nothing survives.">
+<meta property="og:image" content="https://sirfncy.github.io/block-five/hero.jpg">
+<meta name="theme-color" content="#141517">
 <style>
-@font-face{font-family:B5;src:url(barlow.ttf)}
+@font-face{font-family:B5;src:url(barlow.ttf);font-display:swap}
 *{box-sizing:border-box;margin:0}
 body{background:#141517;color:#e8e9ec;font:italic 900 1.15rem/1.45 B5,"Arial Narrow",Arial,sans-serif;padding-bottom:4rem}
-main,header>div{max-width:62rem;margin:auto;padding:0 1.25rem}
-header{min-height:78vh;display:flex;align-items:flex-end;background:linear-gradient(#14151700 30%,#141517),url(solo.jpg) center/cover;padding:5rem 0 2rem}
-header>div{width:100%}
-h1{font-size:clamp(3.6rem,15vw,9.5rem);line-height:.84;text-transform:uppercase;letter-spacing:-.01em}
+main,header>div{width:100%;max-width:62rem;margin:0 auto;padding:0 1.25rem}
+header{min-height:min(100svh,58rem);display:flex;flex-direction:column;justify-content:space-between;gap:9rem;padding:2.5rem 0 1.5rem;background:linear-gradient(#141517cc,#14151700 45%,#14151700 60%,#141517),url(hero.jpg) center/cover}
+h1{font-size:clamp(3.6rem,14vw,8.5rem);line-height:.84;text-transform:uppercase;letter-spacing:-.01em}
 h1 span{display:block;color:#ff5a1f;font-size:.42em;line-height:1.1}
-h2{font-size:2.2rem;text-transform:uppercase;margin:3rem 0 .8rem}
-p{max-width:44rem;margin-bottom:.8rem}
-.dl{display:flex;flex-wrap:wrap;gap:1rem;margin:1.6rem 0 1rem}
-.dl a{transform:skewX(-11deg);background:#ff5a1f;color:#141517;text-decoration:none;font-size:1.5rem;padding:.7rem 1.5rem;text-transform:uppercase}
+h2{font-size:2.2rem;line-height:1.1;text-transform:uppercase;margin:3.2rem 0 .8rem}
+p,li{max-width:44rem}p{margin-bottom:.8rem}
+.dl{display:flex;flex-wrap:wrap;gap:1rem;margin:0 .6rem 1rem}
+.dl a{transform:skewX(-11deg);background:#ff5a1f;color:#141517;text-decoration:none;font-size:1.5rem;line-height:1.1;padding:.75rem 1.5rem;text-transform:uppercase}
 .dl a+a{background:#2b2e33;color:#e8e9ec}
+.dl small{display:block;font-size:.95rem;text-transform:none}
 .dl a:hover,.dl a:focus-visible{background:#e8ff1f;color:#141517;outline:none}
-.age{color:#ff5a1f}
-img{width:100%;display:block}
-ol{padding-left:1.4rem}
+.ver{color:#e8ff1f;font-size:1.35rem;text-transform:uppercase;margin-bottom:.9rem}
+.age{color:#ff7a48}
+img{width:100%;height:auto;display:block;margin:1.2rem 0}
+ol,ul{padding-left:1.4rem}li{margin-bottom:.35rem}
 a{color:#e8ff1f}
+.log b{color:#e8ff1f;text-transform:uppercase}
 </style>
-<header><div>
-<h1>Block Five<span>Zombie Run</span></h1>
-<p>5 laps. Untested rigs. Nothing survives.</p>
-<div class="dl">
-<a data-f="block-five-windows.zip" href="#">Ladda ner för Windows</a>
-<a data-f="block-five-mac.zip" href="#">Ladda ner för Mac</a>
+<header>
+<div><h1>Block Five<span>Zombie Run</span></h1><p>5 laps. Untested rigs. Nothing survives.</p></div>
+<div>
+<!--VER--><!--/VER-->
+<p class="age">18+. Grovt våld och mycket blod. Gratis.</p>
 </div>
-<p class="age">18+. Grovt våld och mycket blod.</p>
-</div></header>
+</header>
 <main>
 <h2>Bygg. Kör. Fly.</h2>
 <p>Skruva ihop en lådbil av skrot och provkör den för att få veta vad den går för. Kör sedan fem varv runt kvarteret med en svärm i ryggen och zombies rakt framför plogen.</p>
-<img src="split.jpg" alt="Fyra spelare i delad skärm, en av dem krossad av svärmen" loading="lazy">
+<img src="split.jpg" width="1600" height="900" alt="Fyra spelare i delad skärm med svärmen tätt bakom" loading="lazy">
 <h2>Spela ihop</h2>
 <p>Upp till fyra vid samma skärm med tangentbord, handkontroll eller mobilen som ratt. Skanna QR-koden i lobbyn, ingen app behövs.</p>
-<ol><li>Online: en spelare trycker ONLINE och STARTA SOM VÄRD.</li><li>Skicka koden till de andra.</li><li>De skriver koden och trycker ANSLUT.</li></ol>
+<p>Online är en spelare värd. Tryck ONLINE, STARTA SOM VÄRD och skicka koden. De andra skriver koden och trycker ANSLUT.</p>
+<img src="garage.jpg" width="1600" height="900" alt="Garaget där lådbilen byggs del för del" loading="lazy">
+<h2>Ladda ner en gång</h2>
+<p>Spelet hämtar nya versioner själv när du är i lobbyn. Tryck STARTA OM när knappen dyker upp, så är du uppdaterad. Vid större motorbyten säger spelet till att du behöver ladda ner på nytt.</p>
 <h2>Starta första gången</h2>
-<p>Windows: packa upp hela zip-filen. Vid varningen, välj Mer information och Kör ändå.</p>
-<p>Mac: öppna Systeminställningar, Integritet och säkerhet, och välj Öppna ändå.</p>
+<p>Spelet är inte signerat, så datorn varnar första gången.</p>
+<ul>
+<li>Windows: packa upp hela zip-filen och starta BlockFive.exe. Välj Mer information och Kör ändå. Tillåt privata nätverk i brandväggen, annars når mobilerna inte spelet.</li>
+<li>Mac: försök starta spelet, öppna sedan Systeminställningar, Integritet och säkerhet, och välj Öppna ändå.</li>
+</ul>
+<h2>Krav</h2>
+<p>Windows 10 eller 11 med ett grafikkort som klarar Vulkan, eller en Mac med Apple Silicon. Går det trögt: byt till profilen DRAFT_MAC i lobbyn, den fungerar även på Windows.</p>
+<h2>Integritet</h2>
+<p>Ingen inloggning, ingen reklam och ingen statistik. Spelet frågar GitHub efter ny version vid start. Onlinekoden innehåller värdens IP-adress, så dela den bara med folk du känner.</p>
+<h2>Versioner</h2>
+<ul class="log">
+<!--LOG-->
+</ul>
 <h2>Krediter</h2>
-<p>Zombies från Mint, material från Poly Haven, musik av MintoDog, typsnittet Barlow. <a id="cred" href="#">Hela listan med licenser</a>.</p>
+<p>Zombies från Mint (AI-genererade), material från Poly Haven, musik av MintoDog, typsnittet Barlow. <a href="https://github.com/sirfncy/block-five/blob/main/assets/ATTRIBUTION.md">Alla licenser</a>. <a href="https://github.com/sirfncy/block-five/issues">Rapportera ett fel</a>.</p>
 </main>
-<script>
-// Länkarna byggs av sidans egen adress: <konto>.github.io/<repo>/
-const u=location.hostname.split('.')[0], r=location.pathname.split('/')[1]||'block-five', g=`https://github.com/${u}/${r}`;
-if(location.hostname.endsWith('.github.io')){
- for(const a of document.querySelectorAll('[data-f]')) a.href=`${g}/releases/latest/download/${a.dataset.f}`;
- document.getElementById('cred').href=`${g}/blob/main/assets/ATTRIBUTION.md`;
-}
-</script>
 </html>

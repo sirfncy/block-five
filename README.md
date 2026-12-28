@@ -13,8 +13,16 @@ Kräver [Godot 4.7](https://godotengine.org/download). Skripten hittar Godot i P
 | `./tools/qr.sh` | Bara mobilkontrollen, utan spelfönster |
 | `./tools/smoke_test.sh` | Test av regler och två hela lopp, utan fönster |
 | `./tools/net_test.sh` | Onlinetest med tre spel på samma dator, utan fönster |
+| `./tools/update_test.sh` | Prov av självuppdateringen, utan fönster |
 | `./tools/export.sh windows` | Bygger `build/block-five-windows.zip` |
 | `./tools/export.sh mac` | Bygger `build/block-five-mac.zip` |
+
+## Släpp en ny version
+```bash
+./tools/release.sh 0.1.2 "SMEKNAMN" "Vad som är nytt"
+```
+Testar, bygger, uppdaterar [nedladdningssidan](https://sirfncy.github.io/block-five/) och lägger ut filerna. Alla som har spelet får versionen automatiskt nästa gång de är i lobbyn, och hämtar bara det som ändrats.
+Undantag: ändras `project.godot`, `scripts/autoload/boot.gd` eller Godot-versionen behöver alla ladda ner på nytt. Spelet säger till själv. `./tools/update_test.sh` provar hela kedjan utan GitHub.
 
 ## Online
 En spelare trycker **ONLINE** och **STARTA SOM VÄRD**, de andra skriver koden. Det finns ingen central server: värdens dator är servern.

@@ -48,6 +48,7 @@ func _process(dt: float) -> void:
 		return
 	_t = 0.0
 	var o := PackedStringArray()
+	o.append("VERSION      " + Boot.title(Boot.current))
 	o.append("PROFIL       %s" % Quality.active)
 	o.append("FPS          %d   (1%% lägst %d)" % [Engine.get_frames_per_second(), low1()])
 	o.append("FYSIK        %.1f ms" % (Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0))

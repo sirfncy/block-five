@@ -25,6 +25,8 @@ Byt profil i lobbyn eller med F4. Alla i ett onlinespel kan ha olika profil.
 **Windows:** packa upp hela zip-filen och starta `BlockFive.exe`. Visas "Windows skyddade datorn", välj Mer information och Kör ändå. Spelet är inte signerat.
 **Mac:** första gången stoppar macOS spelet. Öppna Systeminställningar, Integritet och säkerhet, och välj Öppna ändå.
 
+**Uppdateringar:** spelet hämtar nya versioner själv i lobbyn. Tryck STARTA OM när knappen visas.
+
 ## Kontroller
 | | Tangentbord | Handkontroll | Mobil |
 |---|---|---|---|

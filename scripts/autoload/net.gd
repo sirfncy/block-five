@@ -10,7 +10,6 @@ signal goto(phase: String, data: Dictionary) ## klient: värden byter skärm
 signal left(reason: String) ## klient: anslutningen tog slut
 
 enum { OFF, HOST, JOINING, CLIENT }
-const PROTO := 1
 const PORT := 5077
 const ABC := "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 const WHAT: Array[String] = ["keyboard", "phone", "gamepad", "bot"]
@@ -254,7 +253,7 @@ func _say_hello() -> void:
 	for s in Players.slots:
 		if s.local() and not s.is_bot():
 			list.append(_pack(s))
-	_hello.rpc_id(1, {"proto": PROTO, "players": list})
+	_hello.rpc_id(1, {"version": Boot.current.get("version"), "players": list})
 
 
 func _pack(s: PlayerSlot) -> Dictionary:
@@ -268,8 +267,9 @@ func _hello(d: Dictionary) -> void:
 	if state != HOST or not peers.has(id) or peers[id].joined:
 		return
 	var why := ""
-	if int(_n(d.get("proto"), 0, 9999)) != PROTO:
-		why = "OLIKA VERSIONER AV SPELET"
+	var mine := str(Boot.current.get("version"))
+	if str(d.get("version")) != mine:
+		why = "VÄRDEN HAR VERSION %s, DU HAR %s. STARTA OM SPELEN SÅ UPPDATERAS DE." % [mine, str(d.get("version")).left(12)]
 	elif not phase in ["lobby", "garage", "results"]:
 		why = "LOPPET ÄR IGÅNG – FÖRSÖK IGEN OM EN STUND"
 	var want: Array = d.get("players") if d.get("players") is Array else []

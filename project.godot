@@ -5,8 +5,9 @@ config_version=5
 
 config/name="BLOCK FIVE: ZOMBIE RUN"
 config/description="5 LAPS. UNTESTED RIGS. NOTHING SURVIVES."
-config/version="0.1.0"
 run/main_scene="res://scenes/main.tscn"
+run/flush_stdout_on_print=true
+run/flush_stdout_on_print.debug=true
 config/features=PackedStringArray("4.7", "Forward Plus")
 boot_splash/bg_color=Color(0.078, 0.086, 0.094, 1)
 boot_splash/show_image=false
@@ -14,10 +15,12 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+Boot="*res://scripts/autoload/boot.gd"
 Quality="*res://scripts/autoload/quality.gd"
 Players="*res://scripts/autoload/players.gd"
 Phones="*res://qr_controller/server/phone_server.gd"
 Net="*res://scripts/autoload/net.gd"
+Updates="*res://scripts/autoload/updates.gd"
 Sfx="*res://scripts/autoload/sfx.gd"
 
 [display]

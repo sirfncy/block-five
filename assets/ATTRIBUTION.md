@@ -1,7 +1,7 @@
 # Krediter och licenser
 
 Allt nedan får delas publikt, även kommersiellt. CC0 kräver ingen kreditering, men vi krediterar ändå.
-Vår egen kod har ingen vald licens än. Det bestämmer du när repot publiceras.
+Vår egen kod har ingen vald licens än. Tills en licens finns gäller vanlig upphovsrätt: du får spela och läsa koden, men inte återanvända den.
 
 ## Används i spelet
 

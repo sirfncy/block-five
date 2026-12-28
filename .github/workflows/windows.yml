@@ -1,0 +1,49 @@
+# Startar det riktiga Windows-bygget på en Windows-maskin, utan grafik.
+# Provar att spelet startar, att mobilsidan svarar och att uppdatering från en äldre version fungerar.
+name: Windows-prov
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Äldre version att uppdatera från, t.ex. v0.1.0
+        default: ""
+permissions:
+  contents: read
+jobs:
+  start:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      FROM: ${{ inputs.from }}
+    steps:
+      - shell: pwsh
+        run: |
+          $latest = gh release view --json tagName -q .tagName
+          $from = if ($env:FROM) { $env:FROM } else { $latest }
+          gh release download $from -p block-five-windows.zip
+          Expand-Archive block-five-windows.zip spel
+          function Run($sec) {
+            $p = Start-Process spel/BlockFive.exe -ArgumentList '--headless','--','--no-save=1' -PassThru
+            Start-Sleep $sec
+            if ($p.HasExited) { throw "Spelet stängdes, kod $($p.ExitCode)" }
+            $code = (Invoke-WebRequest http://localhost:5055/ -UseBasicParsing).StatusCode
+            $font = (Invoke-WebRequest http://localhost:5055/font.ttf -UseBasicParsing).RawContentLength
+            Stop-Process $p; Start-Sleep 1
+            $log = Get-Content -Encoding utf8 (Get-ChildItem "$env:APPDATA/Godot/app_userdata/*/logs/godot.log")
+            $log | Out-Host
+            Write-Host "Mobilsidan: $code, typsnitt $font byte"
+            if ($code -ne 200 -or $font -lt 100000) { throw "Mobilsidan svarar inte" }
+            if ($log -match 'SCRIPT ERROR|Parse Error') { throw "Fel i loggen" }
+            return ($log -join "`n")
+          }
+          $first = Run 15
+          if ($first -notmatch [regex]::Escape("BLOCK FIVE " + $from.Substring(1))) { throw "Fel version" }
+          if ($from -ne $latest) {
+            $second = Run 8
+            if ($second -notmatch [regex]::Escape("BLOCK FIVE " + $latest.Substring(1))) { throw "Uppdaterades inte" }
+            Write-Host "UPPDATERAD från $from till $latest"
+          }
