@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#141618">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>BLOCK FIVE</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-ws="{{WS_PORT}}" data-mode="connect">
+<header>
+  <b class="brand">BLOCK <span>FIVE</span></b>
+  <span id="who"><i id="chip"></i><b id="pnum">P–</b></span>
+  <span id="info"></span>
+  <span id="net">–</span>
+</header>
+
+<main id="drive">
+  <section id="stick" aria-label="Styrning"><div id="ring"><div id="knob"></div></div><small>STYR</small></section>
+  <section id="pedals">
+    <div id="brake" data-pedal="b"><b>BROMS</b><small>BACK</small></div>
+    <div id="gas" data-pedal="g"><b>GAS</b></div>
+  </section>
+</main>
+
+<main id="menu">
+  <section class="pad">
+    <button data-k="up">▲</button><button data-k="left">◀</button><button data-k="right">▶</button><button data-k="down">▼</button>
+  </section>
+  <section class="keys" id="garagekeys">
+    <button data-k="prev">◀ DEL</button><button data-k="next">DEL ▶</button>
+    <button data-k="low">LÄGRE</button><button data-k="high">HÖGRE</button>
+    <button data-k="ok" class="hot">SÄTT DIT</button><button data-k="back">TA BORT</button>
+    <button data-k="mirror">SPEGLA</button><button data-k="preset">NY MALL</button>
+    <button data-k="test">TESTKÖR</button><button data-k="done" class="go">KLAR</button>
+  </section>
+  <section class="keys" id="simplekeys">
+    <button data-k="left">◀</button><button data-k="right">▶</button>
+    <button data-k="ok" class="go wide">OK</button>
+  </section>
+</main>
+
+<div id="msg"><b id="msgtext">ANSLUTER</b><small id="msgsub"></small></div>
+<div id="rotate">VRID TELEFONEN</div>
+<div id="flash"></div>
+<script src="/app.js"></script>
+</body>
+</html>

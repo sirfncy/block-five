@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="sv">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BLOCK FIVE: ZOMBIE RUN</title>
+<style>
+@font-face{font-family:B5;src:url(barlow.ttf)}
+*{box-sizing:border-box;margin:0}
+body{background:#141517;color:#e8e9ec;font:italic 900 1.15rem/1.45 B5,"Arial Narrow",Arial,sans-serif;padding-bottom:4rem}
+main,header>div{max-width:62rem;margin:auto;padding:0 1.25rem}
+header{min-height:78vh;display:flex;align-items:flex-end;background:linear-gradient(#14151700 30%,#141517),url(solo.jpg) center/cover;padding:5rem 0 2rem}
+header>div{width:100%}
+h1{font-size:clamp(3.6rem,15vw,9.5rem);line-height:.84;text-transform:uppercase;letter-spacing:-.01em}
+h1 span{display:block;color:#ff5a1f;font-size:.42em;line-height:1.1}
+h2{font-size:2.2rem;text-transform:uppercase;margin:3rem 0 .8rem}
+p{max-width:44rem;margin-bottom:.8rem}
+.dl{display:flex;flex-wrap:wrap;gap:1rem;margin:1.6rem 0 1rem}
+.dl a{transform:skewX(-11deg);background:#ff5a1f;color:#141517;text-decoration:none;font-size:1.5rem;padding:.7rem 1.5rem;text-transform:uppercase}
+.dl a+a{background:#2b2e33;color:#e8e9ec}
+.dl a:hover,.dl a:focus-visible{background:#e8ff1f;color:#141517;outline:none}
+.age{color:#ff5a1f}
+img{width:100%;display:block}
+ol{padding-left:1.4rem}
+a{color:#e8ff1f}
+</style>
+<header><div>
+<h1>Block Five<span>Zombie Run</span></h1>
+<p>5 laps. Untested rigs. Nothing survives.</p>
+<div class="dl">
+<a data-f="block-five-windows.zip" href="#">Ladda ner för Windows</a>
+<a data-f="block-five-mac.zip" href="#">Ladda ner för Mac</a>
+</div>
+<p class="age">18+. Grovt våld och mycket blod.</p>
+</div></header>
+<main>
+<h2>Bygg. Kör. Fly.</h2>
+<p>Skruva ihop en lådbil av skrot och provkör den för att få veta vad den går för. Kör sedan fem varv runt kvarteret med en svärm i ryggen och zombies rakt framför plogen.</p>
+<img src="split.jpg" alt="Fyra spelare i delad skärm, en av dem krossad av svärmen" loading="lazy">
+<h2>Spela ihop</h2>
+<p>Upp till fyra vid samma skärm med tangentbord, handkontroll eller mobilen som ratt. Skanna QR-koden i lobbyn, ingen app behövs.</p>
+<ol><li>Online: en spelare trycker ONLINE och STARTA SOM VÄRD.</li><li>Skicka koden till de andra.</li><li>De skriver koden och trycker ANSLUT.</li></ol>
+<h2>Starta första gången</h2>
+<p>Windows: packa upp hela zip-filen. Vid varningen, välj Mer information och Kör ändå.</p>
+<p>Mac: öppna Systeminställningar, Integritet och säkerhet, och välj Öppna ändå.</p>
+<h2>Krediter</h2>
+<p>Zombies från Mint, material från Poly Haven, musik av MintoDog, typsnittet Barlow. <a id="cred" href="#">Hela listan med licenser</a>.</p>
+</main>
+<script>
+// Länkarna byggs av sidans egen adress: <konto>.github.io/<repo>/
+const u=location.hostname.split('.')[0], r=location.pathname.split('/')[1]||'block-five', g=`https://github.com/${u}/${r}`;
+if(location.hostname.endsWith('.github.io')){
+ for(const a of document.querySelectorAll('[data-f]')) a.href=`${g}/releases/latest/download/${a.dataset.f}`;
+ document.getElementById('cred').href=`${g}/blob/main/assets/ATTRIBUTION.md`;
+}
+</script>
+</html>

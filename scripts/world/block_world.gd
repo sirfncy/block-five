@@ -1,0 +1,305 @@
+class_name BlockWorld
+extends Node3D
+## Bygger kvarteret: mark, trottoarer, oförstörbara hus, ljus och startportal.
+
+var track: TrackPath
+var sun: DirectionalLight3D
+var env: Environment
+var gantry5: Array[MeshInstance3D] = [] ## de fem strecken i portalens 5:a
+var _lamps: Array[OmniLight3D] = []
+var slots: Array[String] = [] ## alla fotoplatser, används av refs-verktyget
+
+
+func setup(t: TrackPath) -> void:
+	track = t
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_ground()
+	_road()
+	_houses()
+	_light()
+	_gantry()
+	Quality.changed.connect(_apply_quality)
+	_apply_quality()
+
+
+func _mesh(mesh: Mesh, mat: Material, pos: Vector3, parent: Node = self) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = mat
+	m.position = pos
+	parent.add_child(m)
+	return m
+
+
+func _solid(pos: Vector3, size: Vector3) -> void:
+	var b := StaticBody3D.new()
+	b.collision_layer = 1
+	b.position = pos
+	var pm := PhysicsMaterial.new()
+	pm.friction = 0.1
+	pm.bounce = 0.1
+	b.physics_material_override = pm
+	var c := CollisionShape3D.new()
+	var s := BoxShape3D.new()
+	s.size = size
+	c.shape = s
+	b.add_child(c)
+	add_child(b)
+
+
+func _asphalt(surface: String, tint: Color, slab := 0.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/asphalt.gdshader")
+	Mats.feed(m, "surf", surface)
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("slab", slab)
+	return m
+
+
+func _ground() -> void:
+	_solid(Vector3(0, -1, 0), Vector3(400, 2, 400))
+	var p := PlaneMesh.new()
+	p.size = Vector2(320, 260)
+	_mesh(p, _asphalt("concrete_floor_worn_001", Color("a5a7a8"), 1.0), Vector3(0, -0.01, 0))
+
+
+## Ett band längs banan mellan två sidlägen.
+func ribbon(a: float, b: float, y: float, from := 0.0, to := -1.0, step := 1.0) -> ArrayMesh:
+	if to < 0.0:
+		to = track.length
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := maxi(1, int(ceil((to - from) / step)))
+	for i in n + 1:
+		var s := lerpf(from, to, float(i) / n)
+		for l in [a, b]:
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(s, l))
+			st.add_vertex(track.point(s, l) + Vector3(0, y, 0))
+	for i in n:
+		var k := i * 2
+		for j in [k, k + 2, k + 1, k + 1, k + 2, k + 3]:
+			st.add_index(j)
+	return st.commit()
+
+
+func _flat(c: Color, alpha := 1.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(c, alpha)
+	m.roughness = 0.8
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if alpha < 1.0:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return m
+
+
+## Vägmålning: sliten, så att asfalten syns igenom.
+func _road() -> void:
+	var w := TrackPath.ROAD_HALF
+	_mesh(ribbon(-w, w, 0.004), _asphalt("asphalt_pit_lane", Color("d3d6da")), Vector3.ZERO)
+	for side in [-1.0, 1.0]: # kantsten, bara utseende så att hjulen inte fastnar
+		_mesh(ribbon(side * w - 0.14, side * w + 0.14, 0.035), Mats.solid("concrete_wall_008", Color("9a9da0"), 1.4), Vector3.ZERO)
+	var paint := _flat(Color("a9adb1"), 0.7)
+	var s := 4.0
+	while s < track.length - 6.0: # streckad mittlinje
+		_mesh(ribbon(-0.08, 0.08, 0.012, s, s + 3.0), paint, Vector3.ZERO)
+		s += 9.0
+	for i in 13: # startruta
+		for j in 2:
+			var l := -w + i * (w * 2.0 / 13.0)
+			var col := Brand.CHALK if (i + j) % 2 == 0 else Brand.ASPHALT
+			_mesh(ribbon(l, l + w * 2.0 / 13.0, 0.014, j * 0.8, (j + 1) * 0.8), _flat(col), Vector3.ZERO)
+	# övergångsställen vid hörnen
+	for c in [TrackPath.HALF_X - TrackPath.RADIUS - 5.0]:
+		for i in 9:
+			var l2 := -w + 0.5 + i * 1.4
+			_mesh(ribbon(l2, l2 + 0.6, 0.012, c, c + 3.0), paint, Vector3.ZERO)
+
+
+func _houses() -> void:
+	var hx := TrackPath.HALF_X
+	var hz := TrackPath.HALF_Z
+	var w := TrackPath.WALL
+	var depth := 9.0
+	# Innerkvarteret: fyra fasader runt ett massivt block
+	var ix := hx - w
+	var iz := hz - w
+	_solid(Vector3(0, 10, 0), Vector3(ix * 2, 20, iz * 2))
+	_row("syd_inne", Vector3(-ix, 0, iz), Vector3(1, 0, 0), ix * 2, Vector3(0, 0, 1), 9.0)
+	_row("ost_inne", Vector3(ix, 0, iz), Vector3(0, 0, -1), iz * 2, Vector3(1, 0, 0), 9.0)
+	_row("norr_inne", Vector3(ix, 0, -iz), Vector3(-1, 0, 0), ix * 2, Vector3(0, 0, -1), 9.0)
+	_row("vast_inne", Vector3(-ix, 0, -iz), Vector3(0, 0, 1), iz * 2, Vector3(-1, 0, 0), 9.0)
+	# Ytterkvarteren
+	var ox := hx + w
+	var oz := hz + w
+	_solid(Vector3(0, 10, oz + depth * 0.5), Vector3(ox * 2 + depth * 2, 20, depth))
+	_solid(Vector3(0, 10, -oz - depth * 0.5), Vector3(ox * 2 + depth * 2, 20, depth))
+	_solid(Vector3(ox + depth * 0.5, 10, 0), Vector3(depth, 20, oz * 2 + depth * 2))
+	_solid(Vector3(-ox - depth * 0.5, 10, 0), Vector3(depth, 20, oz * 2 + depth * 2))
+	_row("syd_ute", Vector3(ox, 0, oz), Vector3(-1, 0, 0), ox * 2, Vector3(0, 0, -1), depth)
+	_row("ost_ute", Vector3(ox, 0, -oz), Vector3(0, 0, 1), oz * 2, Vector3(-1, 0, 0), depth)
+	_row("norr_ute", Vector3(-ox, 0, -oz), Vector3(1, 0, 0), ox * 2, Vector3(0, 0, 1), depth)
+	_row("vast_ute", Vector3(-ox, 0, oz), Vector3(0, 0, -1), oz * 2, Vector3(1, 0, 0), depth)
+
+
+## En rad hus. Varje hus = en fotoplats (slot) som kan få en egen textur.
+func _row(name_: String, start: Vector3, along: Vector3, total: float, normal: Vector3, depth: float) -> void:
+	var n := maxi(2, roundi(total / 26.0))
+	var wid := total / n
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(name_)
+	for i in n:
+		var slot := "%s_%02d" % [name_, i + 1]
+		slots.append(slot)
+		var hgt := 2.9 * rng.randi_range(3, 6) + 0.7
+		var mid := start + along * (wid * (i + 0.5))
+		var q := QuadMesh.new()
+		q.size = Vector2(wid, hgt)
+		var f := _mesh(q, FacadeLibrary.material(slot, Vector2(wid, hgt), rng.randi()), mid + normal * 0.02 + Vector3(0, hgt * 0.5, 0))
+		f.basis = Basis.looking_at(-normal, Vector3.UP)
+		f.name = slot
+		# kropp bakom fasaden: tak och gavlar
+		var body := _mesh(CarVisual.box(wid, hgt - 0.05, depth), Mats.solid("concrete_wall_008", Color("5c5e60"), 3.0), mid - normal * (depth * 0.5) + Vector3(0, hgt * 0.5, 0))
+		body.basis = f.basis
+		var cornice := _mesh(CarVisual.box(wid, 0.35, 0.5), Mats.solid("concrete_wall_008", Color("6f7174"), 1.6), mid + normal * 0.1 + Vector3(0, hgt, 0))
+		cornice.basis = f.basis
+		if rng.randf() < 0.45:
+			_graffiti(mid + normal * 0.06 + along * rng.randf_range(-wid * 0.3, wid * 0.3) + Vector3(0, 1.7, 0), f.basis, rng)
+
+
+func _graffiti(pos: Vector3, b: Basis, rng: RandomNumberGenerator) -> void:
+	var l := Label3D.new()
+	l.text = ["BLOCK FIVE", "5", "5 LAPS", "KÖR ELLER DÖ", "INGEN BROMS", "NOTHING SURVIVES", "BLOCK 5 ↺"][rng.randi() % 7]
+	l.font = Brand.font()
+	l.font_size = 190
+	l.pixel_size = 0.0085
+	l.outline_size = 0
+	l.modulate = Color(Brand.SPRAY[rng.randi() % 5], 0.8)
+	l.shaded = true
+	l.double_sided = false
+	l.position = pos
+	l.basis = b.rotated(b.z, rng.randf_range(-0.09, 0.09))
+	add_child(l)
+
+
+func _light() -> void:
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sm := PanoramaSkyMaterial.new()
+	sm.panorama = preload("res://assets/sky/festival_island_dusk_2k.hdr")
+	sky.sky_material = sm
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	env.sky = sky
+	env.sky_rotation = Vector3(0, 2.2, 0)
+	env.background_energy_multiplier = 0.34 # sen skymning
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.82
+	env.ambient_light_color = Color("7f8aa8")
+	env.ambient_light_energy = 1.25
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.45
+	env.tonemap_white = 6.0
+	env.fog_light_color = Color("3c4556")
+	env.fog_density = 0.0065
+	env.fog_sky_affect = 0.3
+	env.glow_intensity = 0.55
+	env.glow_bloom = 0.03
+	env.glow_hdr_threshold = 1.1
+	env.ssao_radius = 1.4
+	env.ssao_intensity = 2.4
+	env.ssil_radius = 4.0
+	env.ssr_max_steps = 40
+	env.ssr_fade_out = 1.2
+	env.volumetric_fog_density = 0.011
+	env.volumetric_fog_albedo = Color("b9c4d6")
+	env.volumetric_fog_length = 70.0
+	env.volumetric_fog_anisotropy = 0.45
+	env.volumetric_fog_ambient_inject = 0.25
+	env.volumetric_fog_sky_affect = 0.0
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 0.94
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	sun = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-42, 38, 0)
+	sun.light_color = Color("a9bede") # sista himmelsljuset
+	sun.light_energy = 0.42
+	sun.light_angular_distance = 2.0
+	sun.light_volumetric_fog_energy = 0.3
+	add_child(sun)
+
+
+## Riktiga gatlampor (bara pc-profilen): utan skuggor, billiga i Forward+.
+func _apply_quality() -> void:
+	env.glow_enabled = Quality.p.glow
+	env.fog_enabled = Quality.p.fog
+	env.ssao_enabled = Quality.p.ssao
+	env.ssil_enabled = Quality.p.ssil
+	env.ssr_enabled = Quality.p.ssr
+	env.volumetric_fog_enabled = Quality.p.volumetric_fog
+	RenderingServer.environment_set_volumetric_fog_volume_size(48, 48)
+	sun.shadow_enabled = Quality.p.shadows
+	sun.directional_shadow_max_distance = Quality.p.shadow_distance
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if int(Quality.p.shadow_quality) == 0 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	for l in _lamps:
+		l.queue_free()
+	_lamps.clear()
+	var n := int(Quality.p.street_lights)
+	for i in n:
+		var o := OmniLight3D.new()
+		o.position = track.point(track.length * (i + 0.5) / n, 6.0) + Vector3(0, 5.0, 0)
+		o.omni_range = 17.0
+		o.light_color = Color("ffb066")
+		o.light_energy = 4.5
+		o.light_size = 0.12
+		o.light_volumetric_fog_energy = 1.6
+		o.distance_fade_enabled = true
+		o.distance_fade_begin = 70.0
+		add_child(o)
+		_lamps.append(o)
+
+
+func _gantry() -> void:
+	var g := Node3D.new()
+	g.position = track.point(0.4)
+	g.basis = track.basis_at(0.4)
+	add_child(g)
+	var steel := Mats.solid("green_metal_rust", Color("8d9499"), 1.2, 0.5)
+	for s in [-1.0, 1.0]:
+		_mesh(CarVisual.box(0.35, 7.0, 0.35), steel, Vector3(s * 8.2, 3.5, 0), g)
+	_mesh(CarVisual.box(16.8, 1.5, 0.3), steel, Vector3(0, 6.2, 0), g)
+	var t := Label3D.new()
+	t.text = "BLOCK        FIVE"
+	t.font = Brand.font()
+	t.font_size = 200
+	t.pixel_size = 0.0062
+	t.outline_size = 0
+	t.modulate = Brand.CHALK
+	t.position = Vector3(0, 6.2, 0.17)
+	g.add_child(t)
+	# 5:an i fem streck: topp, vänster upp, mitten, höger ner, botten
+	for r in [[0.0, 0.95, 1.4, 0.34], [-0.53, 0.5, 0.34, 0.62], [0.0, 0.05, 1.4, 0.34], [0.53, -0.42, 0.34, 0.62], [0.0, -0.88, 1.4, 0.34]]:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Brand.CHALK
+		m.emission_enabled = true
+		m.emission = Brand.CHALK
+		gantry5.append(_mesh(CarVisual.box(r[2], r[3], 0.25), m, Vector3(r[0], 6.3 + r[1], 0.35), g))
+
+
+## lap 0 = före start. Samma regler som HUD-siffran.
+func show_lap(lap: int, leader: Color, pulse: float) -> void:
+	for i in 5:
+		var m: StandardMaterial3D = gantry5[i].material_override
+		var c := Brand.CHALK
+		if lap >= Brand.LAPS:
+			c = Brand.DANGER * (0.35 + 0.65 * pulse)
+		elif lap > 0:
+			c = leader if i >= lap - 1 else Brand.CONCRETE
+		m.albedo_color = c
+		m.emission = c
+		m.emission_energy_multiplier = 0.15 if (lap > 0 and lap < 5 and i < lap - 1) else 1.6
