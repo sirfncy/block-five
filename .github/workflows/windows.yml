@@ -47,3 +47,27 @@ jobs:
             if ($second -notmatch [regex]::Escape("BLOCK FIVE " + $latest.Substring(1))) { throw "Uppdaterades inte" }
             Write-Host "UPPDATERAD från $from till $latest"
           }
+      - name: Knappen STARTA OM
+        shell: pwsh
+        run: |
+          # Låtsasuppdatering från den egna maskinen: bara versionsfilen byts
+          Set-Content gor.py -Encoding utf8 @'
+          import hashlib, json, pathlib, urllib.request, zipfile
+          shell = json.load(urllib.request.urlopen("https://github.com/sirfncy/block-five/releases/latest/download/update.json"))["shell"]
+          v = {"version": "9999.0.0", "name": "PROV", "shell": shell}
+          d = pathlib.Path("srv"); d.mkdir()
+          with zipfile.ZipFile(d / "update-windows.zip", "w") as z: z.writestr("version.json", json.dumps(v))
+          raw = (d / "update-windows.zip").read_bytes()
+          (d / "update.json").write_text(json.dumps({**v, "files": {"windows": {"size": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}}}))
+          '@
+          python gor.py
+          Remove-Item -Recurse -ErrorAction SilentlyContinue "$env:APPDATA/Godot/app_userdata/*/update"
+          $srv = Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1','--directory','srv' -PassThru
+          Start-Process spel/BlockFive.exe -ArgumentList '--headless','--','--no-save=1','--restart-when-ready=1','--update-from=http://127.0.0.1:8765'
+          Start-Sleep 25
+          $n = @(Get-Process BlockFive -ErrorAction SilentlyContinue).Count
+          $log = Get-Content -Encoding utf8 (Get-ChildItem "$env:APPDATA/Godot/app_userdata/*/logs/godot.log")
+          $log | Out-Host
+          Write-Host "Spel igång efter omstart: $n"
+          Stop-Process -Name BlockFive -ErrorAction SilentlyContinue; Stop-Process $srv
+          if ($n -ne 1 -or ($log -join "`n") -notmatch "9999.0.0") { throw "Omstarten fungerade inte" }

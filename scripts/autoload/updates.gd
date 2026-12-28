@@ -122,6 +122,8 @@ func _check() -> void:
 	Boot.write({"version": ver, "file": file, "sha256": next.sha256, "shell": Boot.base.shell, "tries": 0})
 	print("Uppdatering %s hämtad, används vid nästa start" % ver)
 	_set_state("ready")
+	if Quality.arg("restart-when-ready") != "": # provar knappen utan skärm
+		act()
 
 
 ## Tar bort uppdateringar som inte används längre.

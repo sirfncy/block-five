@@ -19,6 +19,8 @@ echo "1/4 Testar…"
 L="$(mktemp -d)"
 ./tools/smoke_test.sh >"$L/a" 2>&1 & A=$!; ./tools/net_test.sh >"$L/b" 2>&1 & B=$!
 wait $A || { cat "$L/a"; stop "röktestet"; }; wait $B || { cat "$L/b"; stop "onlinetestet"; }
+# en trasig uppdaterare går inte att laga på distans, så den provas alltid
+./tools/update_test.sh >"$L/d" 2>&1 || { cat "$L/d"; stop "uppdateringsprovet"; }
 ./tools/check_assets.sh || stop "licenser"
 
 echo "2/4 Bygger $V…"

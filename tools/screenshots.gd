@@ -32,6 +32,14 @@ func _ready() -> void:
 		Net.leave()
 		main.lobby()
 		await wait(0.2)
+		Updates.next = {"version": "0.2.0", "name": "NÄSTA STOPP"}
+		Updates.state = "ready"
+		await wait(0.2)
+		await shot("1c_uppdatering")
+		Updates.state = ""
+		if Quality.arg("only") == "lobby":
+			get_tree().quit()
+			return
 		main.garage()
 		await wait(0.5)
 		await shot("2_garage")
