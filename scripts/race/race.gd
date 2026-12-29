@@ -43,6 +43,7 @@ func setup(test: bool, ui: Node, zombies := 0) -> void:
 	road = Roadside.new()
 	add_child(road)
 	road.setup(track, fx)
+	road.lamp_down.connect(world.lamp_out)
 	zr = ZombieRenderer.new()
 	add_child(zr)
 	swarm = Swarm.new()

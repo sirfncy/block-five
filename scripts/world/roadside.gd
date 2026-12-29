@@ -5,14 +5,23 @@ extends Node3D
 
 signal smashed(k: int, vel: Vector3) ## till nätverket
 
+signal lamp_down(p: Vector3)
+
+## chance = hur ofta platsen används, turn = vridning (sakens framsida är +Z), free = slumpad vridning
 const TYPES := {
-	"stolpe": {"r": 0.22, "mass": 85.0, "every": 26.0, "lat": 7.4, "sides": [1.0, -1.0]},
-	"skylt": {"r": 0.25, "mass": 22.0, "every": 41.0, "lat": 7.2, "sides": [1.0]},
+	"stolpe": {"r": 0.2, "mass": 85.0, "every": 26.0, "lat": 7.4, "sides": [1.0, -1.0]},
+	"skylt": {"r": 0.25, "mass": 22.0, "every": 41.0, "lat": 7.2, "sides": [1.0], "turn": 0.25},
 	"staket": {"r": 0.95, "mass": 30.0, "every": 2.05, "lat": 6.95, "sides": [1.0, -1.0]},
-	"tunna": {"r": 0.38, "mass": 18.0, "every": 19.0, "lat": 7.9, "sides": [1.0, -1.0]},
-	"kon": {"r": 0.25, "mass": 3.0, "every": 13.0, "lat": 5.9, "sides": [1.0, -1.0]},
+	"tunna": {"r": 0.38, "mass": 18.0, "every": 19.0, "lat": 7.9, "sides": [1.0, -1.0], "mesh": "bin", "turn": -PI / 2},
+	"kon": {"r": 0.22, "mass": 3.0, "every": 13.0, "lat": 5.9, "sides": [1.0, -1.0], "chance": 0.75},
+	"fat": {"r": 0.32, "mass": 26.0, "every": 29.0, "lat": 9.25, "sides": [1.0, -1.0], "chance": 0.6, "mesh": "barrel_a", "free": true},
+	"sopor": {"r": 0.3, "mass": 6.0, "every": 4.6, "lat": 9.3, "sides": [1.0, -1.0], "chance": 0.4, "mesh": "trashbag", "free": true},
+	"kartong": {"r": 0.28, "mass": 2.0, "every": 7.7, "lat": 9.0, "sides": [1.0, -1.0], "chance": 0.35, "mesh": "cardboard", "free": true},
+	"elskap": {"r": 0.32, "mass": 55.0, "every": 57.0, "lat": 9.45, "sides": [1.0, -1.0], "mesh": "utility_box", "turn": -PI / 2},
+	"post": {"r": 0.2, "mass": 60.0, "every": 67.0, "lat": 7.35, "sides": [1.0, -1.0], "mesh": "hydrant", "turn": -PI / 2},
 }
 const BUCKET := 8.0
+const CHUNK := 40.0 ## ritas i bitar, så att bara det som syns kostar
 
 var track: TrackPath
 var fx: Fx
@@ -20,6 +29,18 @@ var broken := 0
 var _items: Array[Dictionary] = []
 var _buckets := {}
 var _mm := {}
+var _post: Mesh
+
+
+## Var gatlyktorna på ytterkanten står (s-läge).
+static func lamp_posts(t: TrackPath) -> Array[float]:
+	var out: Array[float] = []
+	var s := 9.0
+	while s < t.length - 5.0:
+		if not Street.blocked(t, s, 1.0):
+			out.append(s)
+		s += TYPES.stolpe.every
+	return out
 
 
 func setup(t: TrackPath, fx_: Fx) -> void:
@@ -30,7 +51,7 @@ func setup(t: TrackPath, fx_: Fx) -> void:
 	rng.seed = 55
 	for type in TYPES:
 		var d: Dictionary = TYPES[type]
-		var xf: Array[Transform3D] = []
+		var parts := {} # bit -> transformer
 		for side in d.sides:
 			var s: float = 9.0 + (4.0 if side < 0 else 0.0)
 			while s < track.length - 5.0:
@@ -39,68 +60,58 @@ func setup(t: TrackPath, fx_: Fx) -> void:
 				if type == "staket": # staket i sektioner längs rakorna, luckor i hörnen
 					ok = not track.is_corner(s) and int(s / 16.0) % 3 == (0 if side > 0 else 1)
 					jitter = 0.0
-				elif type == "kon":
-					ok = rng.randf() < 0.75
-				if ok:
+				elif type == "stolpe":
+					jitter = 0.0
+				elif d.has("chance"):
+					ok = rng.randf() < d.chance
+				if d.lat > 8.5 and track.is_corner(s) and side > 0:
+					ok = false # där står betonghindren
+				if ok and not Street.blocked(track, s, side):
 					var ss := s + jitter * 0.8
 					var p := track.point(ss, side * d.lat)
 					var b := track.basis_at(ss)
 					if side < 0:
 						b = b.rotated(Vector3.UP, PI)
+					b = b.rotated(Vector3.UP, rng.randf() * TAU if d.has("free") else float(d.get("turn", 0.0)))
 					_buckets.get_or_add(int(ss / BUCKET), []).append(_items.size())
-					_items.append({"type": type, "pos": p, "alive": true, "k": xf.size()})
-					xf.append(Transform3D(b, p))
+					var bit: Array = parts.get_or_add(int(ss / CHUNK), [])
+					_items.append({"type": type, "pos": p, "alive": true, "k": bit.size(), "bit": int(ss / CHUNK)})
+					bit.append(Transform3D(b, p))
 				s += d.every
-		var mi := MultiMeshInstance3D.new()
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = _mesh_for(type)
-		mm.instance_count = xf.size()
-		for i in xf.size():
-			mm.set_instance_transform(i, xf[i])
-		mi.multimesh = mm
-		add_child(mi)
-		_mm[type] = mm
+		var mesh := _mesh_for(type)
+		for bit in parts:
+			var xf: Array = parts[bit]
+			var mi := MultiMeshInstance3D.new()
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mesh
+			mm.instance_count = xf.size()
+			for i in xf.size():
+				mm.set_instance_transform(i, xf[i])
+			mi.multimesh = mm
+			mi.layers = 3 # syns även i speglingarna
+			if d.mass < 10.0:
+				mi.visibility_range_end = 90.0
+			add_child(mi)
+			_mm["%s%d" % [type, bit]] = mm
 
 
-func _part(st: ArrayMesh, mesh: PrimitiveMesh, xf: Transform3D, col: Color, glow := 0.0, surface := "") -> void:
-	var t := SurfaceTool.new()
-	t.append_from(mesh, 0, xf)
-	var m := Mats.solid("green_metal_rust", col.lightened(0.35), 0.9, 0.45) if surface == "" else Mats.solid(surface, col, 0.9)
-	if glow > 0.0:
-		m = StandardMaterial3D.new()
-		m.albedo_color = col
+func _mesh_for(type: String) -> Mesh:
+	if TYPES[type].has("mesh"):
+		return Props.mesh(TYPES[type].mesh)
+	var a: ArrayMesh = Street.model(type).duplicate() # behåller förenklingarna för avstånd
+	a.surface_set_material(0, Street.paint({"stolpe": Color("27332f"), "skylt": Color("e8b410"), "staket": Color("2b3134"), "kon": Color("ff4a12")}[type]))
+	if type == "stolpe": # glaset under armaturen
+		a.shadow_mesh = null # den har bara en yta
+		var t := SurfaceTool.new()
+		t.append_from(CarVisual.box(0.5, 0.03, 0.2), 0, Transform3D(Basis(), Vector3(-1.5, 5.965, 0)))
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color("ffc98a")
 		m.emission_enabled = true
-		m.emission = col
-		m.emission_energy_multiplier = glow
-	t.set_material(m)
-	t.commit(st)
-
-
-func _mesh_for(type: String) -> ArrayMesh:
-	var a := ArrayMesh.new()
-	var at := func(x: float, y: float, z: float) -> Transform3D: return Transform3D(Basis(), Vector3(x, y, z))
-	match type: # lokalt: -Z framåt, -X pekar in mot vägen
-		"stolpe":
-			_part(a, CarVisual.cyl(0.07, 0.11, 5.4, 8), at.call(0, 2.7, 0), Color("3c4046"))
-			_part(a, CarVisual.box(1.5, 0.08, 0.1), at.call(-0.7, 5.4, 0), Color("3c4046"))
-			_part(a, CarVisual.box(0.6, 0.08, 0.22), at.call(-1.3, 5.33, 0), Color("ffb873"), 3.5)
-		"skylt":
-			_part(a, CarVisual.cyl(0.035, 0.035, 2.4, 6), at.call(0, 1.2, 0), Color("878d94"))
-			_part(a, CarVisual.box(0.62, 0.62, 0.04), Transform3D(Basis(Vector3(0, 0, 1), PI / 4), Vector3(0, 2.3, 0.03)), Color("e8c51f"))
-			_part(a, CarVisual.box(0.12, 0.36, 0.05), at.call(0, 2.3, 0.04), Brand.ASPHALT)
-		"staket":
-			for y in [0.35, 0.95]:
-				_part(a, CarVisual.box(0.05, 0.06, 2.0), at.call(0, y, 0), Color("7d838a"))
-			for z in [-0.95, -0.32, 0.32, 0.95]:
-				_part(a, CarVisual.box(0.05, 1.05, 0.05), at.call(0, 0.52, z), Color("7d838a"))
-		"tunna":
-			_part(a, CarVisual.cyl(0.33, 0.28, 0.95, 12), at.call(0, 0.48, 0), Color("2f4a3a"))
-			_part(a, CarVisual.cyl(0.36, 0.36, 0.09, 12), at.call(0, 0.98, 0), Color("22352a"))
-		"kon":
-			_part(a, CarVisual.cyl(0.03, 0.17, 0.62, 10), at.call(0, 0.33, 0), Brand.SPRAY[0], 0.0, "plastered_wall_05")
-			_part(a, CarVisual.box(0.42, 0.04, 0.42), at.call(0, 0.02, 0), Color("22252a"))
-			_part(a, CarVisual.cyl(0.085, 0.115, 0.13, 10), at.call(0, 0.4, 0), Brand.CHALK, 0.0, "concrete_wall_008")
+		m.emission = Color("ffb066")
+		m.emission_energy_multiplier = 7.0
+		t.set_material(m)
+		t.commit(a)
 	return a
 
 
@@ -146,31 +157,37 @@ func _break(k: int, v: Vector3) -> void:
 	var it := _items[k]
 	it.alive = false
 	broken += 1
-	var mm: MultiMesh = _mm[it.type]
+	var mm: MultiMesh = _mm["%s%d" % [it.type, it.bit]]
 	var xf := mm.get_instance_transform(it.k)
 	mm.set_instance_transform(it.k, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0)))
 	var out := v * 0.8 + Vector3(randf_range(-2, 2), randf_range(2, 5), randf_range(-2, 2))
+	var mesh := mm.mesh
 	match it.type:
 		"stolpe":
-			fx.debris_box(xf.translated_local(Vector3(0, 2.8, 0)), Vector3(0.16, 5.2, 0.16), Color("3c4046"), v * 0.45 + Vector3.UP * 2.0)
-			fx.debris_box(xf.translated_local(Vector3(-1.2, 5.3, 0)), Vector3(0.6, 0.1, 0.24), Color("ffb873"), v * 0.3)
-			fx.glass(xf.origin + Vector3(0, 4.5, 0), v * 0.3, 16)
+			mesh = _dead_post(mesh)
+			fx.debris_mesh(xf, mesh, v * 0.4 + Vector3.UP * 1.5, 0.12)
+			fx.glass(xf.translated_local(Vector3(-1.4, 5.6, 0)).origin, v * 0.3, 18)
+			lamp_down.emit(xf.translated_local(Vector3(-1.45, 0, 0)).origin)
 			Sfx.play("glass", 0.8)
 			Sfx.play("metal", 1.0, 0.6)
-		"skylt":
-			fx.debris_box(xf.translated_local(Vector3(0, 2.2, 0)), Vector3(0.62, 0.62, 0.05), Color("e8c51f"), out)
-			fx.debris_box(xf.translated_local(Vector3(0, 1.1, 0)), Vector3(0.07, 2.2, 0.07), Color("878d94"), v * 0.6)
-			Sfx.play("metal", 0.8, 1.2)
-		"staket":
-			fx.debris_box(xf.translated_local(Vector3(0, 0.6, 0)), Vector3(0.06, 0.9, 1.9), Color("7d838a"), out)
-			Sfx.play("metal", 0.6, 1.4)
-		"tunna":
-			fx.debris_box(xf.translated_local(Vector3(0, 0.55, 0)), Vector3(0.6, 0.9, 0.6), Color("2f4a3a"), out)
-			fx.debris_box(xf.translated_local(Vector3(0, 1.0, 0)), Vector3(0.6, 0.06, 0.6), Color("22352a"), out * 1.2)
-			Sfx.play("thud", 0.8)
-		"kon":
-			fx.debris_box(xf.translated_local(Vector3(0, 0.35, 0)), Vector3(0.22, 0.6, 0.22), Brand.SPRAY[0], out * 1.1)
-			Sfx.play("thud", 0.35, 1.8)
+			return
+		"skylt", "staket", "tunna":
+			Sfx.play("metal", 0.7, 1.3)
+		"fat", "elskap", "post":
+			Sfx.play("metal", 0.9, 0.8)
+		_:
+			Sfx.play("thud", 0.4, 1.6)
+	fx.debris_mesh(xf, mesh, out, 1.0 if TYPES[it.type].mass < 25.0 else 0.5)
+
+
+## Samma stolpe men med släckt lampa.
+func _dead_post(src: Mesh) -> Mesh:
+	if _post == null:
+		var a := ArrayMesh.new()
+		a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, src.surface_get_arrays(0))
+		a.surface_set_material(0, src.surface_get_material(0))
+		_post = a
+	return _post
 
 
 func alive_count() -> int:

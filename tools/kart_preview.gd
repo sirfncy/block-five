@@ -1,0 +1,120 @@
+extends Node
+## Studiobilder på lådbilarna och alla delar till build/shots/. --what=parts|cars
+
+func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute("res://build/shots")
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("17191c")
+	var sky := Sky.new()
+	var sm := PanoramaSkyMaterial.new()
+	sm.panorama = preload("res://assets/sky/festival_island_dusk_2k.hdr")
+	sky.sky_material = sm
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.ambient_light_energy = 0.9
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.3
+	env.ssao_enabled = true
+	env.glow_enabled = true
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	for r in [[Vector3(-38, 30, 0), Color("ffe2c0"), 1.7], [Vector3(-20, -140, 0), Color("9cc0ff"), 0.9]]:
+		var l := DirectionalLight3D.new()
+		l.rotation_degrees = r[0]
+		l.light_color = r[1]
+		l.light_energy = r[2]
+		l.shadow_enabled = true
+		add_child(l)
+	var fl := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(80, 80)
+	fl.mesh = pm
+	fl.material_override = Mats.solid("concrete_floor_worn_001", Color("777777"), 3.0)
+	add_child(fl)
+	var cam := Camera3D.new()
+	cam.fov = 30
+	add_child(cam)
+	get_viewport().msaa_3d = Viewport.MSAA_4X
+	if Quality.arg("what") == "shop":
+		for c in get_children():
+			if c != cam:
+				c.queue_free()
+		var ws := Workshop.new()
+		add_child(ws)
+		var v := CarVisual.new()
+		add_child(v)
+		v.setup(Build.preset("LÅDBIL"), Brand.SPRAY[0], 1.0)
+		ws.position.y = v.settle(Build.preset("LÅDBIL"))
+		cam.fov = 38
+		cam.position = Vector3(3.4, 1.7, 4.8)
+		cam.look_at(Vector3(0, 0.3, -0.4))
+		await shoot("shop1")
+		cam.fov = 60
+		cam.position = Vector3(5.0, 2.2, 5.5)
+		cam.look_at(Vector3(-1.5, 0.9, -2))
+		await shoot("shop2")
+		get_tree().quit()
+		return
+	if Quality.arg("what") == "parts":
+		var i := 0
+		for id in ["hub", "driver"] + Parts.ORDER:
+			var v := CarVisual.new()
+			v.mat = CarVisual.paint_material(Brand.SPRAY[i % 5])
+			v.mat.set_shader_parameter("progress", 1.0 if i % 2 else 0.0)
+			add_child(v)
+			v.position = Vector3((i % 6 - 2.5) * 1.9, 0.45, (i / 6 - 1) * 2.0)
+			if id in ["hub", "driver"]:
+				v._add(v, id, Vector3.ZERO)
+			else:
+				var n := v.part_node(id, Vector3i(4, 0, 4))
+				v.add_child(n)
+				n.position = Vector3.ZERO
+			v.rotation.y = PI + 0.5
+			i += 1
+		cam.position = Vector3(0, 5.5, 13)
+		cam.look_at(Vector3(0, 0.2, 0.3))
+		await shoot("parts")
+	elif Quality.arg("what") == "props":
+		var i := 0
+		for id in Props.list():
+			var n := Props.node(id, Vector3((i % 11 - 5) * 2.1, 0, (i / 11 - 1.5) * 2.7), 0.5, Color("ffc070"))
+			var z := Props.size(id)
+			var big := maxf(z.x, maxf(z.y, z.z))
+			n.scale = Vector3.ONE * (1.7 / big)
+			n.position.y = 1.7 if id in ["lamp_hang", "tube"] else (0.8 if z.y < 0.1 else 0.0)
+			add_child(n)
+			i += 1
+		cam.position = Vector3(0, 10, 22)
+		cam.look_at(Vector3(0, 0.4, -0.5))
+		await shoot("props")
+	else:
+		var i := 0
+		for k in Build.PRESETS:
+			var v := CarVisual.new()
+			add_child(v)
+			v.setup(Build.preset(k), Brand.SPRAY[i], 1.0)
+			v.blood(0.75 if i == 3 else (0.35 if i == 1 else 0.0))
+			v.position = Vector3(0, 0.12, 0)
+			v.visible = false
+			i += 1
+		for j in 4:
+			var v: Node3D = get_child(get_child_count() - 4 + j)
+			v.visible = true
+			cam.position = Vector3(-3.6, 1.9, -5.4)
+			cam.look_at(Vector3(0, 0.45, 0))
+			await shoot("kart%d_fram" % j)
+			cam.position = Vector3(3.3, 2.2, 5.2)
+			cam.look_at(Vector3(0, 0.45, 0))
+			await shoot("kart%d_bak" % j)
+			v.visible = false
+	get_tree().quit()
+
+
+func shoot(n: String) -> void:
+	for i in 12:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://build/shots/%s.png" % n)

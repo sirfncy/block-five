@@ -80,6 +80,7 @@ func setup(slot_: PlayerSlot, build_: Build, fx_: Fx, track_: TrackPath) -> void
 	visual = CarVisual.new()
 	add_child(visual)
 	visual.setup(build, slot.color())
+	visual.mat.set_shader_parameter("wet", 0.8)
 	var a := build.all_parts()
 	alive = range(a.size())
 	for i in alive:
@@ -88,7 +89,9 @@ func setup(slot_: PlayerSlot, build_: Build, fx_: Fx, track_: TrackPath) -> void
 	_headlight = SpotLight3D.new()
 	_headlight.position = Vector3(0, 0.75, -1.6)
 	_headlight.rotation_degrees = Vector3(-5, 0, 0)
-	_headlight.spot_range = 42.0
+	_headlight.spot_range = 48.0
+	_headlight.spot_attenuation = 0.65 # jämnare: bränner inte ut bilen framför
+	_headlight.light_specular = 0.45
 	_headlight.spot_angle = 34.0
 	_headlight.light_color = Color("fff0cf")
 	_headlight.shadow_enabled = false
@@ -114,7 +117,7 @@ func _refresh() -> void:
 		_shape(Parts.center(a[i].id, a[i].at) + Vector3(0, 0.06, 0), e)
 	_shape(Vector3(0, 0.8, 0.12), Vector3(0.4, 0.75, 0.4))
 	var lamps := lamp_count()
-	_headlight.light_energy = 0.0 if lamps == 0 else 14.0 + 7.0 * lamps
+	_headlight.light_energy = 0.0 if lamps == 0 else 1.8 + 0.9 * lamps
 
 
 func _shape(pos: Vector3, size: Vector3) -> void:

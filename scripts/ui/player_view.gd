@@ -21,6 +21,7 @@ var _toast := ""
 var _toast_t := 0.0
 var _look := Vector3.ZERO
 var _was_back := false
+var _edge: ShaderMaterial
 var _drops: Array[Vector3] = [] ## x,y,storlek: stänk på "rutan" som tonar bort
 var _drop_age: Array[float] = []
 
@@ -54,14 +55,26 @@ func setup(car_: Car, race_: Node, world: World3D) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/crushed.gdshader")
 	m.set_shader_parameter("seed", randf() * 50.0)
+	m.set_shader_parameter("splats", Gore.SPLATS)
+	m.set_shader_parameter("drips", Gore.DRIPS)
 	_crush.material = m
 	_crush.visible = false
 	add_child(_crush)
+	var edge := ColorRect.new() # blod längs kanterna när man tar smällar
+	edge.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	edge.mouse_filter = MOUSE_FILTER_IGNORE
+	_edge = ShaderMaterial.new()
+	_edge.shader = preload("res://shaders/ui_edge.gdshader")
+	_edge.set_shader_parameter("blood_tile", preload("res://assets/blood/blood_tile.png"))
+	edge.material = _edge
+	add_child(edge)
 	_hud = Control.new()
+	_hud.material = Brand.ink(0.55)
 	_hud.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_hud.draw.connect(_draw_hud)
 	add_child(_hud)
 	_five = Five.new()
+	_five.material = Brand.ink()
 	add_child(_five)
 	_map = MiniMap.new()
 	_map.race = race
@@ -109,7 +122,7 @@ func _on_bump(k: float) -> void:
 		Phones.haptic(slot.index, "hit", k)
 	if car.blood_amount > 0.0 and k < 0.75:
 		for i in 2:
-			_drops.append(Vector3(randf(), randf(), randf_range(3, 13)))
+			_drops.append(Vector3(randf(), randf() * 0.8, randf_range(0.12, 0.42)))
 			_drop_age.append(0.0)
 
 
@@ -133,7 +146,7 @@ func _process(dt: float) -> void:
 	_flash = maxf(0.0, _flash - dt * 3.0)
 	for i in range(_drops.size() - 1, -1, -1):
 		_drop_age[i] += dt
-		if _drop_age[i] > 3.0:
+		if _drop_age[i] > 3.5:
 			_drops.remove_at(i)
 			_drop_age.remove_at(i)
 	_five.lap = race.shown_lap(car)
@@ -152,6 +165,8 @@ func _process(dt: float) -> void:
 			cam.rotate_object_local(Vector3.BACK, 0.22 * smoothstep(0, 1, _lock_t))
 	else:
 		_chase(dt)
+	_edge.set_shader_parameter("flash", _flash)
+	_edge.set_shader_parameter("hurt", 0.0 if locked else clampf(1.0 - car.radiator / 55.0, 0.0, 1.0))
 	_hud.queue_redraw()
 
 
@@ -201,20 +216,21 @@ func _draw_hud() -> void:
 	var z := _hud.size
 	var u := clampf(z.y / 450.0, 0.7, 1.8)
 	var col := slot.color()
-	for i in _drops.size():
+	for i in _drops.size(): # stänk på rutan som sakta glider ner
 		var d := _drops[i]
-		_hud.draw_circle(Vector2(d.x * z.x, d.y * z.y + _drop_age[i] * 6.0), d.z * u, Color(0.3, 0.0, 0.01, 0.75 * (1.0 - _drop_age[i] / 3.0)))
-	_hud.draw_rect(Rect2(Vector2.ZERO, z), col, false, 4.0 * u)
+		var age := _drop_age[i]
+		Gore.splat(_hud, Vector2(d.x * z.x, d.y * z.y + age * age * 3.0 * u), d.z * z.y, int(d.x * 97.0) % 4, d.y * TAU, clampf((3.5 - age) / 1.6, 0.0, 0.92))
+	_hud.draw_rect(Rect2(Vector2.ZERO, z), Color(col, 0.9), false, 3.0 * u)
 	if locked:
 		_draw_locked(z, u)
 		return
-	if _flash > 0.02:
-		for i in 6:
-			_hud.draw_rect(Rect2(Vector2.ONE * i * 5 * u, z - Vector2.ONE * i * 10 * u), Color(1, 0.1, 0.05, _flash * 0.35 * (1.0 - i / 6.0)), false, 5.0 * u)
 	var fx := _five.size.x * 0.72 + 30.0
-	_text(Vector2(fx, 40 * u), "%s  %s" % [slot.label(), race.place_text(car)], int(28 * u), col)
+	Gore.stroke(_hud, Rect2(fx - 12 * u, 13 * u, 62 * u, 36 * u), slot.index, col, true)
+	_hud.draw_string(Brand.font(), Vector2(fx, 41 * u), slot.label(), HORIZONTAL_ALIGNMENT_LEFT, -1, int(28 * u), Color("0d0d0e"))
+	_text(Vector2(fx + 56 * u, 41 * u), race.place_text(car), int(28 * u), Brand.CHALK)
 	_text(Vector2(fx, 66 * u), race.status_text(car), int(18 * u), Brand.CHALK)
 	# fart
+	Gore.stroke(_hud, Rect2(z.x - 196 * u, z.y - 74 * u, 190 * u, 62 * u), 1, Color(0.05, 0.045, 0.05, 0.72), true)
 	_text(Vector2(z.x - 210 * u, z.y - 24 * u), "%d" % roundi(absf(car.speed) * 3.6), int(54 * u), Brand.CHALK, HORIZONTAL_ALIGNMENT_RIGHT, 140 * u)
 	_text(Vector2(z.x - 62 * u, z.y - 26 * u), "KM/H", int(17 * u), Brand.DIM)
 	# svärmen
@@ -222,17 +238,19 @@ func _draw_hud() -> void:
 		var gap: float = race.swarm.gap_to(car)
 		var close := clampf(1.0 - gap / 70.0, 0.0, 1.0)
 		var bw := minf(300.0 * u, z.x * 0.4)
-		var r := Rect2(z.x * 0.5 - bw * 0.5, z.y - 30 * u, bw, 9 * u)
-		_hud.draw_rect(r, Color(Brand.ASPHALT, 0.8))
-		_hud.draw_rect(Rect2(r.position, Vector2(bw * close, r.size.y)), Brand.SPRAY[1].lerp(Brand.DANGER, close))
-		_text(r.position + Vector2(0, -8 * u), "SVÄRMEN %d M" % maxi(0, roundi(gap)), int(17 * u), Brand.CHALK.lerp(Brand.DANGER, close), HORIZONTAL_ALIGNMENT_CENTER, bw)
+		var r := Rect2(z.x * 0.5 - bw * 0.5, z.y - 36 * u, bw, 24 * u)
+		Gore.stroke(_hud, r, 0, Color(0.05, 0.045, 0.05, 0.8), true)
+		var beat := 1.0 + 0.35 * close * absf(sin(Time.get_ticks_msec() * 0.001 * lerpf(2.0, 9.0, close)))
+		Gore.stroke(_hud, r, 0, Color(beat, beat, beat), false, 0.04 + 0.96 * close)
+		_text(r.position + Vector2(0, -3 * u), "SVÄRMEN %d M" % maxi(0, roundi(gap)), int(17 * u), Brand.CHALK.lerp(Brand.DANGER, close), HORIZONTAL_ALIGNMENT_CENTER, bw)
 	var danger := maxf(car.caught, car.stuck)
 	if danger > 0.05:
 		var bl := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.02)
 		var msg := "DE HAR DIG! GASA!" if car.caught >= car.stuck else "FASTKÖRD!"
 		_text(Vector2(0, z.y * 0.32), msg, int(38 * u), Brand.DANGER.lerp(Brand.CHALK, bl), HORIZONTAL_ALIGNMENT_CENTER, z.x)
-		_hud.draw_rect(Rect2(z.x * 0.3, z.y * 0.35, z.x * 0.4, 8 * u), Color(Brand.ASPHALT, 0.8))
-		_hud.draw_rect(Rect2(z.x * 0.3, z.y * 0.35, z.x * 0.4 * danger, 8 * u), Brand.DANGER)
+		var dr := Rect2(z.x * 0.3, z.y * 0.335, z.x * 0.4, 30 * u)
+		Gore.stroke(_hud, dr, 2, Color(0.05, 0.045, 0.05, 0.8), true)
+		Gore.stroke(_hud, dr, 2, Color.WHITE, false, danger)
 	# skick
 	var y := z.y - 22 * u
 	_bar(Vector2(20 * u, y), "KYLARE", car.radiator / 100.0, u)
@@ -249,18 +267,26 @@ func _draw_hud() -> void:
 		_text(Vector2(0, z.y * 0.24), _toast, int(26 * u), Color(Brand.SPRAY[0], minf(1.0, _toast_t)), HORIZONTAL_ALIGNMENT_CENTER, z.x)
 	var big: String = race.big_text(car)
 	if big != "":
+		var bw2 := (110.0 + 52.0 * big.length()) * u
+		Gore.stroke(_hud, Rect2(z.x * 0.5 - bw2 * 0.5, z.y * 0.52 - 98 * u, bw2, 124 * u), big.length())
 		_text(Vector2(0, z.y * 0.52), big, int(110 * u), Brand.CHALK, HORIZONTAL_ALIGNMENT_CENTER, z.x)
 
 
 func _bar(p: Vector2, name_: String, v: float, u: float) -> void:
 	_text(p, name_, int(15 * u), Brand.CHALK if v > 0.3 else Brand.DANGER)
-	var r := Rect2(p + Vector2(66 * u, -11 * u), Vector2(90, 9) * u)
-	_hud.draw_rect(r, Color(Brand.ASPHALT, 0.8))
-	_hud.draw_rect(Rect2(r.position, Vector2(r.size.x * v, r.size.y)), Brand.SPRAY[3] if v > 0.5 else (Brand.SPRAY[1] if v > 0.25 else Brand.DANGER))
+	var r := Rect2(p + Vector2(60 * u, -16 * u), Vector2(112, 20) * u)
+	Gore.stroke(_hud, r, 3, Color(0.05, 0.045, 0.05, 0.8), true)
+	if v > 0.0:
+		Gore.stroke(_hud, r, 3, Brand.CHALK if v > 0.5 else (Brand.SPRAY[1] if v > 0.25 else Brand.DANGER), true, 0.05 + 0.95 * v)
 
 
 func _draw_locked(z: Vector2, u: float) -> void:
 	if _lock_t < 0.7:
 		return
+	var kw := minf(z.x * 0.8, 520 * u)
+	var grow := clampf((_lock_t - 0.7) / 0.16, 0.0, 1.0)
+	Gore.stroke(_hud, Rect2(z.x * 0.5 - kw * 0.5, z.y * 0.5 - 84 * u, kw, 112 * u), 1, Color.WHITE, false, grow)
+	if grow < 1.0:
+		return
 	_text(Vector2(0, z.y * 0.5), "KROSSAD", int(84 * u), Brand.CHALK, HORIZONTAL_ALIGNMENT_CENTER, z.x)
-	_text(Vector2(0, z.y * 0.5 + 34 * u), "%s – VARV %d AV 5 – %d ZOMBIES MED I FALLET" % [slot.label(), car.lap(), car.zombies_hit], int(20 * u), slot.color(), HORIZONTAL_ALIGNMENT_CENTER, z.x)
+	_text(Vector2(0, z.y * 0.5 + 52 * u), "%s – VARV %d AV 5 – %d ZOMBIES MED I FALLET" % [slot.label(), car.lap(), car.zombies_hit], int(20 * u), Brand.CHALK, HORIZONTAL_ALIGNMENT_CENTER, z.x)

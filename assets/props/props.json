@@ -1,0 +1,465 @@
+{
+ "car": {
+  "mats": [
+   "car",
+   "car"
+  ],
+  "size": [
+   1.79,
+   1.41,
+   4.38
+  ],
+  "src": "covered_car"
+ },
+ "barrier": {
+  "mats": [
+   "barrier"
+  ],
+  "size": [
+   1.56,
+   1.11,
+   0.44
+  ],
+  "src": "concrete_road_barrier_02"
+ },
+ "barrel_a": {
+  "mats": [
+   "barrel_a"
+  ],
+  "size": [
+   0.56,
+   0.88,
+   0.56
+  ],
+  "src": "Barrel_01"
+ },
+ "barrel_b": {
+  "mats": [
+   "barrel_b"
+  ],
+  "size": [
+   0.63,
+   0.93,
+   0.64
+  ],
+  "src": "barrel_03"
+ },
+ "bin": {
+  "mats": [
+   "bin",
+   "bin"
+  ],
+  "size": [
+   0.77,
+   0.91,
+   0.55
+  ],
+  "src": "metal_trash_can"
+ },
+ "trashbag": {
+  "mats": [
+   "trashbag"
+  ],
+  "size": [
+   0.52,
+   0.57,
+   0.46
+  ],
+  "src": "trashbag"
+ },
+ "lamp_wall": {
+  "mats": [
+   "lamp_wall",
+   "glass"
+  ],
+  "size": [
+   0.27,
+   0.43,
+   0.14
+  ],
+  "src": "industrial_wall_lamp"
+ },
+ "hydrant": {
+  "mats": [
+   "hydrant"
+  ],
+  "size": [
+   0.27,
+   0.8,
+   0.32
+  ],
+  "src": "fire_hydrant"
+ },
+ "tyre": {
+  "mats": [
+   "tyre"
+  ],
+  "size": [
+   0.6,
+   0.6,
+   0.17
+  ],
+  "src": "old_tyre"
+ },
+ "utility_box": {
+  "mats": [
+   "utility_box"
+  ],
+  "size": [
+   0.52,
+   1.12,
+   0.43
+  ],
+  "src": "utility_box_01"
+ },
+ "manhole": {
+  "mats": [
+   "manhole"
+  ],
+  "size": [
+   0.69,
+   0.07,
+   0.69
+  ],
+  "src": "water_manhole_cover"
+ },
+ "shutter": {
+  "mats": [
+   "shutter"
+  ],
+  "size": [
+   1.08,
+   2.4,
+   0.3
+  ],
+  "src": "rollershutter_door"
+ },
+ "shutter_clean": {
+  "mats": [
+   "shutter_clean"
+  ],
+  "size": [
+   1.08,
+   2.4,
+   0.3
+  ],
+  "src": "rollershutter_door"
+ },
+ "crate": {
+  "mats": [
+   "crate"
+  ],
+  "size": [
+   0.53,
+   0.46,
+   1.17
+  ],
+  "src": "wooden_crate_02"
+ },
+ "cardboard": {
+  "mats": [
+   "cardboard"
+  ],
+  "size": [
+   0.39,
+   0.34,
+   0.52
+  ],
+  "src": "cardboard_box_01"
+ },
+ "aircon": {
+  "mats": [
+   "aircon",
+   "aircon2"
+  ],
+  "size": [
+   0.8,
+   0.93,
+   0.37
+  ],
+  "src": "exterior_aircon_unit"
+ },
+ "rim": {
+  "mats": [
+   "rim"
+  ],
+  "size": [
+   0.4,
+   0.4,
+   0.15
+  ],
+  "src": "rusted_wheel_rim_01"
+ },
+ "fire_escape": {
+  "mats": [
+   "fire_escape",
+   "fire_escape2",
+   "fire_escape"
+  ],
+  "size": [
+   6.66,
+   9.76,
+   1.42
+  ],
+  "src": "modular_fire_escape"
+ },
+ "tool_chest": {
+  "mats": [
+   "tool_chest"
+  ],
+  "size": [
+   0.69,
+   0.65,
+   0.41
+  ],
+  "src": "metal_tool_chest"
+ },
+ "shelves": {
+  "mats": [
+   "shelves",
+   "shelves2"
+  ],
+  "size": [
+   2.35,
+   2.31,
+   0.72
+  ],
+  "src": "steel_frame_shelves_03"
+ },
+ "lamp_hang": {
+  "mats": [
+   "lamp_hang",
+   "glass"
+  ],
+  "size": [
+   0.55,
+   1.36,
+   0.55
+  ],
+  "src": "hanging_industrial_lamp"
+ },
+ "tube": {
+  "mats": [
+   "tube",
+   "glass"
+  ],
+  "size": [
+   0.91,
+   0.03,
+   0.05
+  ],
+  "src": "mounted_fluorescent_lights"
+ },
+ "vice": {
+  "mats": [
+   "vice"
+  ],
+  "size": [
+   0.2,
+   0.29,
+   0.4
+  ],
+  "src": "bench_vice_01"
+ },
+ "welder": {
+  "mats": [
+   "welder",
+   "glass"
+  ],
+  "size": [
+   0.84,
+   1.56,
+   0.65
+  ],
+  "src": "portable_welding_cart"
+ },
+ "propane": {
+  "mats": [
+   "propane"
+  ],
+  "size": [
+   0.34,
+   0.55,
+   0.34
+  ],
+  "src": "propane_tank"
+ },
+ "jerrycan": {
+  "mats": [
+   "jerrycan"
+  ],
+  "size": [
+   0.35,
+   0.46,
+   0.17
+  ],
+  "src": "metal_jerrycan"
+ },
+ "toolbox": {
+  "mats": [
+   "toolbox"
+  ],
+  "size": [
+   0.4,
+   0.3,
+   0.27
+  ],
+  "src": "metal_toolbox"
+ },
+ "spraycan": {
+  "mats": [
+   "spraycan",
+   "spraycan2"
+  ],
+  "size": [
+   0.16,
+   0.23,
+   0.07
+  ],
+  "src": "spray_paint_bottles"
+ },
+ "pipe_wrench": {
+  "mats": [
+   "pipe_wrench"
+  ],
+  "size": [
+   0.08,
+   0.41,
+   0.03
+  ],
+  "src": "pipe_wrench"
+ },
+ "sledge": {
+  "mats": [
+   "sledge"
+  ],
+  "size": [
+   0.21,
+   1.01,
+   0.09
+  ],
+  "src": "sledgehammer_01"
+ },
+ "crowbar": {
+  "mats": [
+   "crowbar"
+  ],
+  "size": [
+   0.04,
+   0.56,
+   0.13
+  ],
+  "src": "crowbar_01"
+ },
+ "hatchet": {
+  "mats": [
+   "hatchet"
+  ],
+  "size": [
+   0.03,
+   0.29,
+   0.1
+  ],
+  "src": "hatchet"
+ },
+ "machete": {
+  "mats": [
+   "machete"
+  ],
+  "size": [
+   0.04,
+   0.75,
+   0.06
+  ],
+  "src": "machete"
+ },
+ "bat": {
+  "mats": [
+   "bat"
+  ],
+  "size": [
+   0.06,
+   0.91,
+   0.06
+  ],
+  "src": "baseball_bat"
+ },
+ "gas_mask": {
+  "mats": [
+   "gas_mask"
+  ],
+  "size": [
+   0.21,
+   1.13,
+   0.31
+  ],
+  "src": "old_gas_mask"
+ },
+ "medical_box": {
+  "mats": [
+   "medical_box"
+  ],
+  "size": [
+   0.53,
+   0.1,
+   0.35
+  ],
+  "src": "medical_box"
+ },
+ "hand_truck": {
+  "mats": [
+   "hand_truck"
+  ],
+  "size": [
+   0.59,
+   1.4,
+   0.69
+  ],
+  "src": "hand_truck"
+ },
+ "generator": {
+  "mats": [
+   "generator",
+   "glass"
+  ],
+  "size": [
+   0.82,
+   0.58,
+   0.56
+  ],
+  "src": "portable_generator"
+ },
+ "table": {
+  "mats": [
+   "table"
+  ],
+  "size": [
+   1.13,
+   0.8,
+   0.71
+  ],
+  "src": "wooden_table_02"
+ },
+ "drill_press": {
+  "mats": [
+   "drill_press"
+  ],
+  "size": [
+   0.53,
+   1.05,
+   0.61
+  ],
+  "src": "old_drill_press"
+ },
+ "crate_plastic": {
+  "mats": [
+   "crate_plastic"
+  ],
+  "size": [
+   0.51,
+   0.25,
+   0.41
+  ],
+  "src": "plastic_crate_02"
+ }
+}

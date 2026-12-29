@@ -18,6 +18,7 @@ func setup(cap_: int) -> void:
 	multimesh = mm
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/blood_decal.gdshader")
+	m.set_shader_parameter("splats", preload("res://assets/blood/splats.png"))
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -28,6 +29,7 @@ func setup(cap_: int) -> void:
 
 func stamp(at: Vector3, size: float, along := Vector3.ZERO) -> void:
 	var b := Basis(Vector3.UP, randf() * TAU)
+	size *= 1.7 # stänken har luft runt sig i bilden
 	var sc := Vector3(size, 1, size)
 	if along.length_squared() > 4.0:
 		b = Basis.looking_at(Vector3(along.x, 0, along.z).normalized(), Vector3.UP)

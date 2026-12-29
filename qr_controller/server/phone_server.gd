@@ -5,7 +5,7 @@ extends Node
 signal clients_changed
 
 const WEB := "res://qr_controller/web/"
-const FILES := {"/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/style.css": ["style.css", "text/css"], "/font.ttf": ["font.bin", "font/ttf"]}
+const FILES := {"/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/style.css": ["style.css", "text/css"], "/font.ttf": ["font.bin", "font/ttf"], "/title.png": ["title.bin", "image/png"]}
 const BASE_PORT := 5055
 const RATE_MS := 1000.0 / 30.0
 const MENU: Array[String] = ["up", "down", "left", "right", "ok", "back", "prev", "next", "high", "low", "mirror", "preset", "test", "done"]
@@ -309,7 +309,7 @@ func _reply(tcp: StreamPeerTCP, req: String) -> void:
 	var body := "Finns inte".to_utf8_buffer()
 	if req.begins_with("GET ") and FILES.has(path): # bara dessa fyra filer går att hämta
 		body = FileAccess.get_file_as_bytes(WEB + FILES[path][0])
-		if path != "/font.ttf":
+		if path != "/font.ttf" and path != "/title.png":
 			body = body.get_string_from_utf8().replace("{{WS_PORT}}", str(port + 1)).to_utf8_buffer()
 		code = "200 OK"
 		type = FILES[path][1]

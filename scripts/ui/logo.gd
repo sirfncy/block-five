@@ -1,6 +1,7 @@
 class_name Logo
 extends Control
-## BLOCK FIVE i egna schablonbokstäver. sprayed[] färgar nedre delen, en färg per spelare.
+## BLOCK FIVE i egna schablonbokstäver med Zombie Run i blod över nederkanten.
+## sprayed[] färgar nedre delen, en färg per spelare.
 
 const T := 0.27
 const GLYPHS := {
@@ -19,11 +20,39 @@ var show_five := false
 var lap := 0
 var leader := Brand.CHALK
 var sprayed: Array = [] ## [{color, progress}] fördelas över ordets bredd
+var script_on := true ## visa "Zombie Run"
 var _t := 0.0
+var _run: TextureRect
+
+
+func _init() -> void:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/ui_worn.gdshader")
+	m.set_shader_parameter("grunge", preload("res://assets/blood/grunge.png"))
+	m.set_shader_parameter("blood_tile", preload("res://assets/blood/blood_tile.png"))
+	material = m
+	mouse_filter = MOUSE_FILTER_IGNORE
+	_run = TextureRect.new()
+	_run.texture = Gore.TITLE
+	_run.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_run.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_run)
+
+
+## Bokstävernas ruta: x, y, bredd (utan 5:an), höjd.
+func word() -> Rect2:
+	var total := text_width(Brand.TITLE) + (1.5 if show_five else 0.0)
+	var h := minf(size.y, size.x / (total + Brand.SLANT))
+	return Rect2((size.x - total * h) * 0.5, (size.y - h) * 0.5, text_width(Brand.TITLE) * h, h)
 
 
 func _process(dt: float) -> void:
 	_t += dt
+	var w := word()
+	_run.visible = script_on
+	# skriften hänger över bokstävernas nederkant och är lite bredare än ordet
+	_run.size = Vector2(w.size.x * 0.96, w.size.x * 0.48)
+	_run.position = Vector2(w.position.x + w.size.x * 0.05, w.position.y + w.size.y * 0.98 - _run.size.y * 0.46)
 	queue_redraw()
 
 

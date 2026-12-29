@@ -10,6 +10,7 @@ const CATS := {"wheel": "HJUL", "axle": "CHASSI", "beam": "CHASSI", "front": "FR
 var slot: PlayerSlot
 var ready_ := false
 var compact := false
+var _stage: Stage
 var _sub: SubViewport
 var _tex: TextureRect
 var _cam: Camera3D
@@ -32,51 +33,14 @@ var _hover := false
 func setup(s: PlayerSlot) -> void:
 	slot = s
 	clip_contents = true
-	_sub = SubViewport.new()
-	_sub.own_world_3d = true
-	_sub.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_sub.msaa_3d = Viewport.MSAA_4X
-	add_child(_sub)
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("1b1e21")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("aab2c4")
-	env.ambient_light_energy = 0.7
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	var we := WorldEnvironment.new()
-	we.environment = env
-	_sub.add_child(we)
-	var key := DirectionalLight3D.new()
-	key.rotation_degrees = Vector3(-50, 40, 0)
-	key.light_energy = 1.3
-	key.shadow_enabled = true
-	key.directional_shadow_max_distance = 14.0
-	_sub.add_child(key)
-	var rim := OmniLight3D.new()
-	rim.position = Vector3(-3, 2.2, -3)
-	rim.light_color = s.color()
-	rim.light_energy = 3.0
-	rim.omni_range = 9.0
-	_sub.add_child(rim)
-	var floor_ := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(60, 60)
-	floor_.mesh = pm
-	floor_.position.y = -0.36
-	var fm := ShaderMaterial.new()
-	fm.shader = preload("res://shaders/asphalt.gdshader")
-	Mats.feed(fm, "surf", "concrete_floor_worn_001")
-	fm.set_shader_parameter("tint", Color("8b8f96"))
-	fm.set_shader_parameter("wetness", 0.35)
-	fm.set_shader_parameter("cracks", 0.0)
-	floor_.material_override = fm
-	_sub.add_child(floor_)
-	_rig = Node3D.new()
-	_rig.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_sub.add_child(_rig)
-	_vis = CarVisual.new()
-	_rig.add_child(_vis)
+	_stage = Stage.new()
+	add_child(_stage)
+	_sub = _stage.sub
+	_rig = _stage.rig
+	_cam = _stage.cam
+	_tex = _stage.tex
+	_vis = _stage.car
+	Gore.shade(self, 0.55, 0.6)
 	_ghost = CarVisual.new()
 	_ghost.mat = CarVisual.paint_material(s.color())
 	_rig.add_child(_ghost)
@@ -96,29 +60,17 @@ func setup(s: PlayerSlot) -> void:
 	lm.albedo_color = Color(0.9, 0.92, 0.95, 0.2)
 	_grid.material_override = lm
 	_rig.add_child(_grid)
-	_cam = Camera3D.new()
-	_cam.fov = 38.0
-	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_sub.add_child(_cam)
-	_tex = TextureRect.new()
-	_tex.texture = _sub.get_texture()
-	_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_tex.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_tex.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(_tex)
 	_hud = Control.new()
+	_hud.material = Brand.ink(0.55)
 	_hud.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_hud.mouse_filter = MOUSE_FILTER_IGNORE
 	_hud.draw.connect(_draw_hud)
 	add_child(_hud)
-	resized.connect(func():
-		var k := get_viewport().get_screen_transform().get_scale()
-		_sub.size = Vector2i((size * k).max(Vector2(64, 64))))
 	_rebuild()
 
 
 func _rebuild() -> void:
-	_vis.setup(slot.build, slot.color(), 0.0)
+	_stage.show_car(slot.build, slot.color(), 0.0)
 	_refresh_ghost()
 
 
@@ -177,7 +129,7 @@ func act(a: String) -> void:
 			var n: String = Build.PRESETS.keys()[slot.preset]
 			slot.build = Build.preset(n)
 			say("MALL: " + n)
-			_vis.setup(slot.build, slot.color(), 0.0)
+			_stage.show_car(slot.build, slot.color(), 0.0)
 		"ok": _place()
 		"back": _remove()
 		"test":
@@ -215,7 +167,7 @@ func _place() -> void:
 	if _mirror and m != _at:
 		slot.build.place(id(), m)
 	Sfx.play("metal", 0.5, 1.2)
-	_vis.setup(slot.build, slot.color(), 0.0)
+	_stage.show_car(slot.build, slot.color(), 0.0)
 
 
 func _remove() -> void:
@@ -233,7 +185,7 @@ func _remove() -> void:
 		Sfx.play("thud", 0.5)
 		if n > 2:
 			say("%d DELAR FÖLL AV" % n)
-		_vis.setup(slot.build, slot.color(), 0.0)
+		_stage.show_car(slot.build, slot.color(), 0.0)
 	else:
 		say("INGET ATT TA BORT HÄR")
 
@@ -271,9 +223,9 @@ func _process(dt: float) -> void:
 	# kameran gungar lugnt så att alla sidor syns, men framåt är alltid uppåt på skärmen
 	_spin = 0.62 + sin(_t * 0.35) * (0.1 if _hover else 0.28)
 	if ready_:
-		_spin = _t * 0.9
+		_spin = 0.75 + sin(_t * 0.6) * 0.5
 	var r := 5.9 if size.x > size.y * 1.1 else 7.6
-	_cam.position = Vector3(sin(_spin) * r, 3.9, cos(_spin) * r)
+	_cam.position = Vector3(sin(_spin) * r, 1.7 if ready_ else 3.3, cos(_spin) * r)
 	_cam.look_at(Vector3(0, 0.15, 0))
 	_cam.h_offset = 0.0
 	_ghost.visible = not ready_
@@ -291,9 +243,10 @@ func _draw_hud() -> void:
 	var z := _hud.size
 	var u := clampf(z.y / 700.0, 0.62, 1.4)
 	var col := slot.color()
-	_hud.draw_rect(Rect2(0, 0, z.x, 6 * u), col)
-	_tx(Vector2(20, 46 * u), slot.label(), 40 * u, col)
-	_tx(Vector2(20 + 62 * u, 46 * u), "GARAGE", 40 * u)
+	_hud.draw_rect(Rect2(0, 0, z.x, 4 * u), col)
+	Gore.stroke(_hud, Rect2(8, 8 * u, 84 * u, 48 * u), slot.index, col, true)
+	_hud.draw_string(Brand.font(), Vector2(24, 46 * u), slot.label(), HORIZONTAL_ALIGNMENT_LEFT, -1, int(38 * u), Color("0d0d0e"))
+	_tx(Vector2(22 + 78 * u, 46 * u), "GARAGE", 40 * u)
 	# vald del
 	var d: Dictionary = Parts.DEFS[id()]
 	_tx(Vector2(20, 80 * u), "◀ %s ▶" % CATS[d.kind], 17 * u, Brand.DIM)
@@ -304,13 +257,14 @@ func _draw_hud() -> void:
 	var w := minf(230.0 * u, z.x * 0.36)
 	var x := z.x - w - 20
 	var y := 40 * u
+	_hud.draw_rect(Rect2(x - 16, 8 * u, w + 36, (44 + 38 * rep.size()) * u), Color(0.02, 0.015, 0.015, 0.72)) # mörk botten så att siffrorna syns mot porten
 	for k in rep:
 		var known := slot.knows(k)
-		_tx(Vector2(x, y), rep[k].name, 16 * u, Brand.CHALK if known else Brand.DIM)
-		_tx(Vector2(x, y), rep[k].value if known else "???", 16 * u, Brand.CHALK if known else Brand.DIM, HORIZONTAL_ALIGNMENT_RIGHT, w)
-		_hud.draw_rect(Rect2(x, y + 7 * u, w, 7 * u), Color("33373d"))
+		_tx(Vector2(x, y), rep[k].name, 16 * u, Brand.CHALK if known else Color("a8a099"))
+		_tx(Vector2(x, y), rep[k].value if known else "???", 16 * u, Brand.CHALK if known else Color("a8a099"), HORIZONTAL_ALIGNMENT_RIGHT, w)
+		Gore.stroke(_hud, Rect2(x - 4 * u, y + 3 * u, w + 8 * u, 15 * u), 1, Color(0.16, 0.15, 0.16, 0.9), true)
 		if known:
-			_hud.draw_rect(Rect2(x, y + 7 * u, w * rep[k].bar, 7 * u), col)
+			Gore.stroke(_hud, Rect2(x - 4 * u, y + 3 * u, w + 8 * u, 15 * u), 2, Color.WHITE, false, rep[k].bar)
 		else: # dimma: schablonrutor istället för stapel
 			for i in 12:
 				_hud.draw_rect(Rect2(x + w * i / 12.0, y + 7 * u, w / 24.0, 7 * u), Color("454a52"))
@@ -320,7 +274,8 @@ func _draw_hud() -> void:
 	if _msg_t > 0.0:
 		_tx(Vector2(0, z.y * 0.68), _msg, 26 * u, Brand.SPRAY[1], HORIZONTAL_ALIGNMENT_CENTER, z.x)
 	if ready_:
-		_tx(Vector2(0, z.y * 0.8), "KLAR", 70 * u, col, HORIZONTAL_ALIGNMENT_CENTER, z.x)
+		Gore.stroke(_hud, Rect2(z.x * 0.5 - 190 * u, z.y * 0.8 - 74 * u, 380 * u, 98 * u), 3)
+		_tx(Vector2(0, z.y * 0.8), "KLAR", 70 * u, Brand.CHALK, HORIZONTAL_ALIGNMENT_CENTER, z.x)
 	elif slot.source == "keyboard":
 		_tx(Vector2(20, z.y - 46 * u), "WASD FLYTTA    R/F HÖJD    Q/E BYT DEL    MELLANSLAG SÄTT DIT    X TA BORT    MUS FUNKAR OCKSÅ", 15 * u, Brand.DIM)
 		_tx(Vector2(20, z.y - 22 * u), "M SPEGLA    P MALL    T TESTKÖR    ENTER KLAR", 15 * u, Brand.CHALK)

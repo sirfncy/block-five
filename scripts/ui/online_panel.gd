@@ -10,10 +10,8 @@ var _field: LineEdit
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	theme = Brand.theme()
-	var dim := ColorRect.new()
-	dim.color = Color(Brand.ASPHALT, 0.9)
-	dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	add_child(dim)
+	Gore.wall(self, 0.8)
+	Gore.drips(self, 0.26)
 	_box = VBoxContainer.new()
 	_box.anchor_left = 0.24
 	_box.anchor_right = 0.76

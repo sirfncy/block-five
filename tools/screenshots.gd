@@ -21,7 +21,7 @@ func _ready() -> void:
 	add_child(main)
 	await wait(0.4)
 	var r: Race
-	if Quality.arg("only") != "hero":
+	if not Quality.arg("only") in ["hero", "solo"]:
 		Players.set_source(1, "bot")
 		await wait(0.2)
 		await shot("1_lobby")

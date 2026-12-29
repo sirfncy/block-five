@@ -67,11 +67,17 @@ func _ready() -> void:
 	samples["colors"] = cols
 	ok(r.views.size() == 1 and r.views[0].slot == Players.kb, "bara min egen vy visas")
 	samples["t"] = {}
+	var hit := false
 	while r.time < 18.0 and not r.ended_flag:
 		await get_tree().physics_frame
 		if r.time >= _next:
 			_next = floorf(r.time * 4.0) / 4.0 + 0.25
 			_sample(r)
+		if role == "host" and not hit and r.time > 6.0: # alltid minst två trasiga saker att jämföra
+			hit = true
+			for k in [3, 40]:
+				if r.road._items[k].alive:
+					r.road._smash(k, r.cars[0], Vector3(0, 0, -1))
 		if role == "b" and r.time > 9.0:
 			break
 	_save()

@@ -13,10 +13,8 @@ var _t := 0.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = Brand.CONCRETE
-	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	add_child(bg)
+	Gore.wall(self, 1.5)
+	Gore.drips(self, 0.22)
 	_logo = Logo.new()
 	_logo.anchor_left = 0.1
 	_logo.anchor_right = 0.9
@@ -35,25 +33,35 @@ func _ready() -> void:
 		sub.size = Vector2i(720, 520)
 		add_child(sub)
 		var env := Environment.new()
-		env.background_mode = Environment.BG_COLOR
-		env.background_color = Brand.CONCRETE
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color("c4cad6")
-		env.ambient_light_energy = 0.8
+		env.background_mode = Environment.BG_CLEAR_COLOR
+		var sky := Sky.new()
+		var sm := PanoramaSkyMaterial.new()
+		sm.panorama = preload("res://assets/sky/festival_island_dusk_2k.hdr")
+		sky.sky_material = sm
+		env.sky = sky
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_energy = 0.7
+		env.tonemap_mode = Environment.TONE_MAPPER_AGX
+		env.tonemap_exposure = 1.35
 		var cam := Camera3D.new()
 		cam.environment = env
-		cam.fov = 28
+		cam.fov = 28 if list.size() < 4 else 22
 		cam.position = Vector3(-4.6, 2.5, -5.4)
 		cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		sub.add_child(cam)
 		cam.look_at(Vector3(0, 0.3, 0))
 		var sun := DirectionalLight3D.new()
 		sun.rotation_degrees = Vector3(-45, 200, 0)
-		sun.light_energy = 1.2
+		sun.light_energy = 1.7
+		sun.light_color = Color("ffe0bd")
+		sun.shadow_enabled = true
+		sun.directional_shadow_max_distance = 14.0
 		sub.add_child(sun)
 		var car := CarVisual.new()
 		sub.add_child(car)
 		car.setup(s.build, s.color(), 0.0)
+		car.settle(s.build)
 		var tex := TextureRect.new()
 		tex.texture = sub.get_texture()
 		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

@@ -14,65 +14,73 @@ var _online: Button
 var panel: OnlinePanel
 var _ver: Label
 var _upd: Button
+var _stage: Stage
+var _t := 0.0
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	theme = Brand.theme()
-	var bg := ColorRect.new()
-	bg.color = Brand.ASPHALT
-	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	add_child(bg)
+	_stage = Stage.new()
+	add_child(_stage)
+	Gore.shade(self)
+	Gore.drips(self, 0.3, 0.3)
 	var logo := Logo.new()
-	logo.show_five = true
-	_at(logo, 0.05, 0.06, 0.72, 0.33)
-	var sub := Brand.label(Brand.SUBTITLE, 46, Brand.SPRAY[0])
-	_at(sub, 0.05, 0.36, 0.5, 0.43)
-	var tag := Brand.label(Brand.TAGLINE, 22, Brand.DIM)
-	_at(tag, 0.05, 0.435, 0.6, 0.48)
-	_net = Brand.label("", 24, Brand.SPRAY[3])
-	_at(_net, 0.05, 0.482, 0.72, 0.525)
-	_cards = HBoxContainer.new()
-	_cards.add_theme_constant_override("separation", 14)
-	_at(_cards, 0.05, 0.53, 0.72, 0.76)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	_at(row, 0.05, 0.81, 0.72, 0.88)
+	_at(logo, 0.035, 0.07, 0.56, 0.3)
+	var tag := Brand.label(Brand.TAGLINE, 21, Color("b9b4b0"))
+	_at(tag, 0.045, 0.445, 0.5, 0.485)
+	var menu := VBoxContainer.new()
+	menu.add_theme_constant_override("separation", 12)
+	_at(menu, 0.04, 0.505, 0.27, 0.76)
 	_start = _btn("STARTA", _go)
-	_start.custom_minimum_size.x = 210
-	_start.add_theme_font_size_override("font_size", 30)
+	_start.add_theme_font_size_override("font_size", 40)
 	_diff = _btn("", _next_diff)
 	_qual = _btn("", func(): Quality.toggle())
-	_online = _btn("ONLINE", open_online)
+	_online = _btn("SPELA ONLINE", open_online)
 	for b in [_start, _online, _diff, _qual]:
-		row.add_child(b)
-	var help := Brand.label("P1: WASD ELLER PILAR, MELLANSLAG = HANDBROMS, C = TITTA BAKÅT     F3 = MÄTVÄRDEN     F11 = HELSKÄRM", 17, Brand.DIM)
-	_at(help, 0.05, 0.92, 0.9, 0.96)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		menu.add_child(b)
+	_net = Brand.label("", 24, Brand.SPRAY[3])
+	_at(_net, 0.3, 0.725, 0.75, 0.765)
+	_cards = HBoxContainer.new()
+	_cards.add_theme_constant_override("separation", 14)
+	_at(_cards, 0.04, 0.785, 0.745, 0.935)
+	var help := Brand.label("P1: WASD ELLER PILAR, MELLANSLAG = HANDBROMS, C = TITTA BAKÅT     F3 = MÄTVÄRDEN     F11 = HELSKÄRM", 16, Color("8d8884"))
+	_at(help, 0.045, 0.952, 0.9, 0.985)
 	# QR-panelen
 	var side := VBoxContainer.new()
 	side.add_theme_constant_override("separation", 10)
-	_at(side, 0.76, 0.08, 0.95, 0.9)
+	_at(side, 0.79, 0.12, 0.965, 0.7)
 	side.add_child(Brand.label("STYR MED MOBILEN", 28))
 	_qr = TextureRect.new()
 	_qr.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 	_qr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	_qr.custom_minimum_size = Vector2(280, 280)
+	_qr.custom_minimum_size = Vector2(250, 250)
 	_qr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if Phones.port:
 		_qr.texture = ImageTexture.create_from_image(QrCode.image(Phones.url))
-	side.add_child(_qr)
+	var frame := PanelContainer.new()
+	var fb := StyleBoxFlat.new()
+	fb.bg_color = Color("ece7df")
+	fb.set_content_margin_all(6)
+	fb.shadow_color = Color(0, 0, 0, 0.6)
+	fb.shadow_size = 18
+	frame.add_theme_stylebox_override("panel", fb)
+	frame.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	frame.add_child(_qr)
+	side.add_child(frame)
 	side.add_child(Brand.label(Phones.url.trim_prefix("http://") if Phones.port else "INGEN LEDIG PORT", 24, Brand.SPRAY[1]))
-	var t := Brand.label("Skanna med kameran.\nMobilen måste vara på samma wifi\nsom den här datorn.", 17, Brand.DIM)
+	var t := Brand.label("Skanna med kameran.\nMobilen måste vara på samma wifi\nsom den här datorn.", 19, Color("ded6ca"))
 	side.add_child(t)
 	_ver = Brand.label("VERSION " + Boot.title(Boot.current), 20, Brand.CHALK)
-	_at(_ver, 0.76, 0.92, 0.98, 0.96)
+	_at(_ver, 0.79, 0.952, 0.98, 0.985)
 	if Boot.current.get("notes"):
-		var news := Brand.label("NYTT: " + str(Boot.current.notes), 17, Brand.DIM)
+		var news := Brand.label("NYTT: " + str(Boot.current.notes), 18, Color("ded6ca"))
 		news.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		news.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-		_at(news, 0.76, 0.62, 0.96, 0.79)
+		_at(news, 0.79, 0.76, 0.97, 0.935)
 	_upd = _btn("", Updates.act)
-	_at(_upd, 0.76, 0.81, 0.97, 0.88)
+	_at(_upd, 0.79, 0.67, 0.97, 0.735)
 	Updates.poke()
 	Players.roster_changed.connect(_refresh)
 	Phones.clients_changed.connect(_refresh)
@@ -85,7 +93,9 @@ func _ready() -> void:
 	Sfx.music("menu_100")
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	_t += dt
+	_stage.orbit(0.75 + sin(_t * 0.16) * 0.22, 5.6, 1.15 + sin(_t * 0.11) * 0.15, Vector3(0, 0.42, 0), -0.25)
 	_upd.visible = Updates.state != ""
 	_upd.disabled = Updates.state == "loading"
 	_upd.text = Updates.text()
@@ -144,6 +154,8 @@ func _refresh() -> void:
 		Net.HOST: _net.text = "ONLINE  ·  DU ÄR VÄRD  ·  KOD %s" % (Net.internet_code if Net.internet_code else Net.code)
 		Net.CLIENT: _net.text = "ONLINE  ·  ANSLUTEN TILL VÄRDEN"
 		_: _net.text = ""
+	var me: PlayerSlot = Players.slots[0]
+	_stage.show_car(me.build, me.color(), 1.0, 0.42)
 	for c in _cards.get_children():
 		c.queue_free()
 	for s in Players.slots:
@@ -153,21 +165,27 @@ func _refresh() -> void:
 func _card(s: PlayerSlot) -> Control:
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = SIZE_EXPAND_FILL
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Brand.CONCRETE if s.active() else Color("1c1f22")
-	sb.set_content_margin_all(14)
-	sb.border_width_top = 8
-	sb.border_color = s.color() if s.active() else Color("33373d")
-	p.add_theme_stylebox_override("panel", sb)
+	p.add_theme_stylebox_override("panel", Gore.panel(s.color() if s.active() else Color("3a3638")))
 	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
 	p.add_child(v)
-	v.add_child(Brand.label(s.label(), 38, s.color() if s.active() else Brand.DIM))
+	var name_ := Brand.label(s.label(), 34, Color("0d0d0e") if s.active() else Brand.DIM)
+	name_.remove_theme_color_override("font_shadow_color")
+	name_.custom_minimum_size.x = 118
+	if s.active(): # spelarens sprayfärg som penseldrag bakom namnet
+		var sb := Gore.box(s.index, s.color())
+		sb.content_margin_left = 18
+		sb.content_margin_top = 0
+		sb.content_margin_bottom = 0
+		name_.add_theme_stylebox_override("normal", sb)
+	name_.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	v.add_child(name_)
 	var what: String = {"": "LEDIG", "keyboard": "TANGENTBORD", "phone": "TELEFON", "gamepad": "HANDKONTROLL", "bot": "BOT"}[s.source if s.source != "net" else s.what]
 	if not s.connected:
 		what = "TAPPAD…"
 	elif s.source == "net" and not s.is_bot():
 		what += "  ONLINE"
-	v.add_child(Brand.label(what, 21))
+	v.add_child(Brand.label(what, 20, Brand.CHALK if s.active() else Brand.DIM))
 	var fill := Control.new()
 	fill.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(fill)
@@ -189,5 +207,6 @@ func _card(s: PlayerSlot) -> Control:
 		b = _btn("TA BORT", func(): Players.set_source(s.index, ""))
 	if b:
 		b.add_theme_font_size_override("font_size", 16)
+		b.size_flags_horizontal = SIZE_SHRINK_BEGIN
 		v.add_child(b)
 	return p

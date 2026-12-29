@@ -5,19 +5,26 @@ extends Node3D
 var track: TrackPath
 var sun: DirectionalLight3D
 var env: Environment
+var street: Street
 var gantry5: Array[MeshInstance3D] = [] ## de fem strecken i portalens 5:a
 var _lamps: Array[OmniLight3D] = []
+var _dark: Array[Vector3] = [] ## stolpar som körts ner
 var slots: Array[String] = [] ## alla fotoplatser, används av refs-verktyget
 
 
 func setup(t: TrackPath) -> void:
 	track = t
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	street = Street.new()
+	add_child(street)
+	street.setup(t)
 	_ground()
 	_road()
 	_houses()
 	_light()
 	_gantry()
+	street.finish()
+	street.probes()
 	Quality.changed.connect(_apply_quality)
 	_apply_quality()
 
@@ -53,6 +60,7 @@ func _asphalt(surface: String, tint: Color, slab := 0.0) -> ShaderMaterial:
 	Mats.feed(m, "surf", surface)
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("slab", slab)
+	m.set_shader_parameter("rain", 1.0)
 	return m
 
 
@@ -159,6 +167,8 @@ func _row(name_: String, start: Vector3, along: Vector3, total: float, normal: V
 		f.basis = Basis.looking_at(-normal, Vector3.UP)
 		f.name = slot
 		# kropp bakom fasaden: tak och gavlar
+		if not FacadeLibrary.used.has(slot):
+			street.dress(mid, f.basis, wid, hgt, rng)
 		var body := _mesh(CarVisual.box(wid, hgt - 0.05, depth), Mats.solid("concrete_wall_008", Color("5c5e60"), 3.0), mid - normal * (depth * 0.5) + Vector3(0, hgt * 0.5, 0))
 		body.basis = f.basis
 		var cornice := _mesh(CarVisual.box(wid, 0.35, 0.5), Mats.solid("concrete_wall_008", Color("6f7174"), 1.6), mid + normal * 0.1 + Vector3(0, hgt, 0))
@@ -200,7 +210,7 @@ func _light() -> void:
 	env.ambient_light_energy = 1.25
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.45
+	env.tonemap_exposure = 1.7
 	env.tonemap_white = 6.0
 	env.fog_light_color = Color("3c4556")
 	env.fog_density = 0.0065
@@ -249,10 +259,15 @@ func _apply_quality() -> void:
 	for l in _lamps:
 		l.queue_free()
 	_lamps.clear()
-	var n := int(Quality.p.street_lights)
+	street.apply_quality()
+	var posts := Roadside.lamp_posts(track)
+	var n := mini(int(Quality.p.street_lights), posts.size())
 	for i in n:
+		var at: Vector3 = track.point(posts[int(i * posts.size() / float(n))], Roadside.TYPES.stolpe.lat - 1.45)
+		if _dark.any(func(q: Vector3) -> bool: return q.distance_to(at) < 3.0):
+			continue
 		var o := OmniLight3D.new()
-		o.position = track.point(track.length * (i + 0.5) / n, 6.0) + Vector3(0, 5.0, 0)
+		o.position = at + Vector3(0, 5.7, 0)
 		o.omni_range = 17.0
 		o.light_color = Color("ffb066")
 		o.light_energy = 4.5
@@ -264,15 +279,23 @@ func _apply_quality() -> void:
 		_lamps.append(o)
 
 
+## En stolpe har körts ner: lampan slocknar.
+func lamp_out(p: Vector3) -> void:
+	_dark.append(p)
+	for l in _lamps:
+		if Vector2(l.position.x - p.x, l.position.z - p.z).length() < 3.0:
+			l.visible = false
+
+
 func _gantry() -> void:
 	var g := Node3D.new()
 	g.position = track.point(0.4)
 	g.basis = track.basis_at(0.4)
 	add_child(g)
-	var steel := Mats.solid("green_metal_rust", Color("8d9499"), 1.2, 0.5)
-	for s in [-1.0, 1.0]:
-		_mesh(CarVisual.box(0.35, 7.0, 0.35), steel, Vector3(s * 8.2, 3.5, 0), g)
-	_mesh(CarVisual.box(16.8, 1.5, 0.3), steel, Vector3(0, 6.2, 0), g)
+	var steel := Street.paint(Color("30343a"))
+	for sd in [-1.0, 1.0]:
+		_mesh(Street.model("portal"), steel, Vector3(sd * 8.4, 0, 0), g)
+	_mesh(Street.model("balk"), steel, Vector3.ZERO, g)
 	var t := Label3D.new()
 	t.text = "BLOCK        FIVE"
 	t.font = Brand.font()
@@ -280,7 +303,7 @@ func _gantry() -> void:
 	t.pixel_size = 0.0062
 	t.outline_size = 0
 	t.modulate = Brand.CHALK
-	t.position = Vector3(0, 6.2, 0.17)
+	t.position = Vector3(0, 6.2, 0.275)
 	g.add_child(t)
 	# 5:an i fem streck: topp, vänster upp, mitten, höger ner, botten
 	for r in [[0.0, 0.95, 1.4, 0.34], [-0.53, 0.5, 0.34, 0.62], [0.0, 0.05, 1.4, 0.34], [0.53, -0.42, 0.34, 0.62], [0.0, -0.88, 1.4, 0.34]]:

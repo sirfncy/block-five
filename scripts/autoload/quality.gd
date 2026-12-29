@@ -64,6 +64,7 @@ func toggle() -> void:
 func apply_viewport(vp: Viewport) -> void:
 	_rescale(vp)
 	vp.msaa_3d = int(p.msaa) as Viewport.MSAA
+	vp.mesh_lod_threshold = 2.0 # fyra små vyer: ingen ser skillnaden, grafikkortet gör det
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if p.smaa else Viewport.SCREEN_SPACE_AA_DISABLED
 	vp.anisotropic_filtering_level = Viewport.ANISOTROPY_8X if p.viewport_scale >= 1.0 else Viewport.ANISOTROPY_4X
 

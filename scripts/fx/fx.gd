@@ -110,11 +110,21 @@ func debris_part(src: Node3D, size: Vector3, vel: Vector3) -> void:
 		c.mesh = m.mesh
 		c.material_override = m.material_override
 		c.transform = src.global_transform.affine_inverse() * m.global_transform
-		for k in ["base_color", "part_offset", "surface"]:
-			var v: Variant = m.get_instance_shader_parameter(k)
-			if v != null:
-				c.set_instance_shader_parameter(k, v)
+		var v: Variant = m.get_instance_shader_parameter("part_offset")
+		if v != null:
+			c.set_instance_shader_parameter("part_offset", v)
 		h.add_child(c)
+
+
+## En hel sak som slits loss, med sina egna material.
+func debris_mesh(xf: Transform3D, mesh: Mesh, vel: Vector3, spin := 1.0) -> void:
+	var box := mesh.get_aabb()
+	var h := _take(xf.translated_local(box.get_center()), box.size * 0.9, vel)
+	(h.get_parent() as RigidBody3D).angular_velocity *= spin
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.position = -box.get_center()
+	h.add_child(m)
 
 
 func debris_box(xf: Transform3D, size: Vector3, color: Color, vel: Vector3, emissive := false) -> void:

@@ -15,6 +15,7 @@ var _bench_frames := PackedFloat32Array()
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_viewport().disable_3d = true # all 3D ritas i spelarnas egna vyer
+	get_tree().node_added.connect(Brand.ink_node)
 	_ui = CanvasLayer.new()
 	_ui.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(_ui)
@@ -201,6 +202,9 @@ func _process(dt: float) -> void:
 			Quality.watch(dt, _race.views.map(func(v): return v.sub))
 		return
 	_bench_t += dt
+	if Quality.arg("trace") != "" and int(_bench_t) != int(_bench_t - dt):
+		var ri := RenderingServer
+		print("TRACE %d s: %.0f FPS, process %.1f ms, fysik %.1f ms, ritanrop %d, trianglar %.1f M, videominne %d MB, debris %d, svärm %.0f m, ute %d" % [int(_bench_t), Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, ri.get_rendering_info(ri.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), ri.get_rendering_info(ri.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, ri.get_rendering_info(ri.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, _race.fx.debris_count(), _race.leader().progress - _race.swarm.front_s, _race.cars.filter(func(c): return c.out).size()])
 	if _bench_t > 5.0:
 		_bench_frames.append(dt * 1000.0)
 	if _bench_t < _bench_len:

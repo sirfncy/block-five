@@ -14,6 +14,8 @@ Kräver [Godot 4.7](https://godotengine.org/download). Skripten hittar Godot i P
 | `./tools/smoke_test.sh` | Test av regler och två hela lopp, utan fönster |
 | `./tools/net_test.sh` | Onlinetest med tre spel på samma dator, utan fönster |
 | `./tools/update_test.sh` | Prov av självuppdateringen, utan fönster |
+| `./tools/build_karts.sh`, `./tools/build_street.sh` | Modellerar om lådbilarna och gatans saker i Blender |
+| `./tools/make_blood.sh` | Gör om allt blod, loggans skrift och slitaget på texten |
 | `./tools/export.sh windows` | Bygger `build/block-five-windows.zip` |
 | `./tools/export.sh mac` | Bygger `build/block-five-mac.zip` |
 

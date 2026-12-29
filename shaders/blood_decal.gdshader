@@ -1,17 +1,17 @@
 shader_type spatial;
+// Blodstänk på asfalten. Fyra olika stänk ur assets/blood/splats.png, slumpade per fläck.
 render_mode blend_mix, depth_draw_never, cull_disabled;
-varying vec2 seed;
-float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-void vertex() { seed = INSTANCE_CUSTOM.xy * 40.0; }
+uniform sampler2D splats : filter_linear_mipmap_anisotropic;
+uniform vec2 cells = vec2(2.0); // hur många bilder texturen är delad i
+uniform vec2 cell = vec2(0.0);  // vilken, när ytan inte är en MultiMesh
+varying flat vec2 pick;
+void vertex() { pick = vec2(floor(INSTANCE_CUSTOM.x * 2.0), floor(INSTANCE_CUSTOM.y * 2.0)) + cell; }
 void fragment() {
-	vec2 q = UV - 0.5;
-	float n = n2(q * 7.0 + seed) * 0.6 + n2(q * 19.0 + seed) * 0.4;
-	float a = smoothstep(0.5, 0.44, length(q) * (0.62 + n * 0.95));
-	a *= smoothstep(0.5, 0.42, max(abs(q.x), abs(q.y)));
-	ALBEDO = vec3(0.13, 0.004, 0.006) * (0.6 + n * 0.6);
-	ROUGHNESS = 0.12;
-	SPECULAR = 0.6;
-	ALPHA = a * 0.93;
+	vec4 t = texture(splats, (UV * 0.992 + 0.004 + pick) / cells);
+	vec2 n = t.rg * 2.0 - 1.0;
+	ALBEDO = mix(vec3(0.24, 0.006, 0.006), vec3(0.075, 0.001, 0.002), t.b);
+	ROUGHNESS = mix(0.36, 0.17, t.b);
+	SPECULAR = 0.45;
+	NORMAL = normalize(NORMAL + (TANGENT * n.x + BINORMAL * n.y) * 0.8);
+	ALPHA = t.a * 0.96;
 }

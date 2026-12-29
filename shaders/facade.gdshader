@@ -39,6 +39,7 @@ void fragment() {
 		ROUGHNESS = 0.85;
 	} else {
 		vec2 m = vec2(UV.x, 1.0 - UV.y) * size_m;
+		vec2 gx = dFdx(m), gy = dFdy(m); // måste räknas före grenarna, annars flimrar portarna
 		// siktlinjen i väggens eget rum: x höger, y upp, z in i väggen
 		vec3 v = -VIEW;
 		vec3 d = normalize(vec3(dot(v, TANGENT), dot(v, BINORMAL), max(dot(v, -NORMAL), 0.02)));
@@ -54,7 +55,7 @@ void fragment() {
 		vec2 uv = m / tile_m;
 		vec3 c = texture(wall_col, uv).rgb * tint.rgb;
 		vec3 arm = texture(wall_arm, uv).rgb;
-		vec3 nor = texture(wall_nor, uv).rgb;
+		vec3 nor = mix(vec3(0.5, 0.5, 1.0), texture(wall_nor, uv).rgb, smoothstep(0.07, 0.012, length(gx) + length(gy)));
 		float rough = arm.g;
 		float ao = arm.r;
 		float spec = 0.4;
@@ -81,8 +82,8 @@ void fragment() {
 				rough = 0.9; ao = 0.7; nor = vec3(0.5, 0.5, 1.0);
 			} else if (ground && r < 0.6) { // rulljalusi i korrugerad plåt
 				vec2 iu = q.yx / vec2(1.1, 1.1);
-				c = texture(iron_col, iu).rgb * mix(vec3(0.75, 0.78, 0.8), vec3(0.75, 0.5, 0.36), step(0.4, r)) * (0.5 + 0.5 * n2(q * 1.7));
-				nor = texture(iron_nor, iu).rgb;
+				c = textureGrad(iron_col, iu, gx.yx / 0.8, gy.yx / 0.8).rgb * mix(vec3(0.75, 0.78, 0.8), vec3(0.75, 0.5, 0.36), step(0.4, r)) * (0.5 + 0.5 * n2(q * 1.7));
+				nor = mix(vec3(0.5, 0.5, 1.0), textureGrad(iron_nor, iu, gx.yx / 0.8, gy.yx / 0.8).rgb, smoothstep(0.03, 0.008, length(gx) + length(gy)));
 				rough = mix(0.5, 0.95, n2(q * 2.6)); metal = 0.35; ao = smoothstep(1.0, 0.86, w.y);
 			} else {
 				float nx = ground ? 3.0 : 2.0;
