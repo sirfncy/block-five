@@ -39,7 +39,12 @@ ok "ändrad kod och helt ny klass används" 'grep -q "NY KLASS FUNKAR" "$T/2.log
 ok "inga fel i loggen" '! grep -E "SCRIPT ERROR|ERROR:" "$T/1.log" "$T/2.log" | grep -v "still in use"'
 ok "godkänd efter lyckad start" 'grep -q "\"tries\":0" "$U/update/state.json"'
 cp "$U/update/state.json" "$T/good.json"; cp "$U/update/9.0.1.zip" "$T/good.zip"
-rm -rf "$U"; "$X" --headless -- --update-from=http://127.0.0.1:$PORT --no-save=1 --restart-when-ready=1 >"$T/r.log" 2>&1 & sleep 15
+rm -rf "$U"; "$X" --headless -- --update-from=http://127.0.0.1:$PORT --no-save=1 --restart-when-ready=1 >"$T/r.log" 2>&1 &
+# vänta på händelserna i stället för en fast tid: laddningen varierar med datorn
+till() { for i in $(seq 90); do eval "$1" && break; sleep 0.5; done; echo "        ($2 efter $((i / 2)) s)"; }
+till 'grep -qs "9.0.1 – NYARE" "$U/logs/godot.log"' "omstartad"
+till 'grep -qs "\"tries\":0" "$U/update/state.json"' "godkänd"
+sleep 2
 ok "STARTA OM-knappen startar nya versionen, en gång" 'grep -q "9.0.1 – NYARE" "$U/logs/godot.log" && [ "$(pgrep -f "$T/app/" | wc -l)" -eq 1 ]'
 ok "godkänd efter omstart med knappen" 'grep -q "\"tries\":0" "$U/update/state.json"'
 pkill -f "$T/app/"; sleep 1; cp "$T/good.json" "$U/update/state.json"; cp "$T/good.zip" "$U/update/9.0.1.zip"
