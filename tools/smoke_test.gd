@@ -34,7 +34,7 @@ func _profiles() -> void:
 	print("Kvalitetsprofiler")
 	var a: Dictionary = Quality.profiles.draft_mac
 	var b: Dictionary = Quality.profiles.pc_60fps
-	ok(a.keys() == b.keys(), "draft_mac och pc_60fps har samma inställningar")
+	ok(a.keys() == b.keys() and a.keys() == Quality.profiles.mac_60fps.keys(), "alla profiler har samma inställningar")
 	ok(b.viewport_scale == 1.0 and a.viewport_scale < 1.0, "pc = full upplösning per vy, mac = nedskalad")
 	ok(b.debris_max > a.debris_max and b.swarm_count > a.swarm_count, "pc har större pooler")
 	ok(ProjectSettings.get_setting("physics/3d/physics_engine") == "Jolt Physics", "Jolt Physics är valt")

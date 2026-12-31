@@ -85,7 +85,7 @@ func _ready() -> void:
 			await wait(0.07)
 		await shot("8b_traff")
 		main._race.cars[0].crush()
-		await wait(5.0)
+		await wait(3.6)
 		await shot("6b_krossad_solo")
 		get_tree().quit()
 		return

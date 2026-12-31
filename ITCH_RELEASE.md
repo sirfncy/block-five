@@ -18,7 +18,7 @@ Bygg en lådbil av skrot. Provkör den för att få veta vad den går för. Kör
 | Fil | För | Profil |
 |---|---|---|
 | `block-five-windows.zip` | Windows-PC med grafikkort | `pc_60fps`: 620 zombies, reflektioner, dimma, skuggor |
-| `block-five-mac.zip` | Mac | `draft_mac`: enklare grafik, 170 zombies, samma spel |
+| `block-five-mac.zip` | Mac | `mac_60fps`: nästan samma grafik, 320 zombies, samma spel. `draft_mac` finns för äldre datorer |
 
 Byt profil i lobbyn eller med F4. Alla i ett onlinespel kan ha olika profil.
 

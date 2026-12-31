@@ -11,8 +11,8 @@ void fragment() {
 	vec2 n = t.rg * 2.0 - 1.0;
 	// ljuset sugs upp efter tjockleken: tunn hinna klarröd och genomskinlig, tjock pöl nästan svart
 	ALBEDO = mix(mix(vec3(0.2, 0.004, 0.003), vec3(0.075, 0.0008, 0.001), smoothstep(0.0, 0.34, t.b)), vec3(0.011, 0.0, 0.0004), smoothstep(0.26, 0.85, t.b));
-	ROUGHNESS = mix(0.42, 0.11, smoothstep(0.08, 0.5, t.b));
-	SPECULAR = mix(0.22, 0.42, smoothstep(0.08, 0.5, t.b));
+	ROUGHNESS = mix(0.46, 0.2, smoothstep(0.08, 0.5, t.b));
+	SPECULAR = mix(0.2, 0.24, smoothstep(0.08, 0.5, t.b));
 	NORMAL = normalize(NORMAL + (TANGENT * n.x + BINORMAL * n.y) * 1.1);
 	ALPHA = t.a * (1.0 - exp(-(t.b * 9.0 + 0.8)));
 }

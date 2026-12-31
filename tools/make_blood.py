@@ -142,7 +142,7 @@ def raw(q):
 def burst(M, rng, cx, cy, core, lean=None, limit=1e9, n_fine=2600):
     """Ett slag: sönderriven massa, trådar, droppar som blir mindre och mer utdragna längre bort."""
     lean = rng.uniform(0, math.tau) if lean is None else lean
-    lobes = [(lean + rng.normal(0, .55), rng.uniform(.6, 1.0)) for _ in range(4)] + [(rng.uniform(0, math.tau), rng.uniform(.25, .7)) for _ in range(5)]
+    lobes = [(lean + rng.normal(0, .55), rng.uniform(.6, 1.0)) for _ in range(5)] + [(rng.uniform(0, math.tau), rng.uniform(.15, .6)) for _ in range(4)]
 
     def angle():
         a, p = lobes[rng.integers(len(lobes))]
@@ -152,8 +152,8 @@ def burst(M, rng, cx, cy, core, lean=None, limit=1e9, n_fine=2600):
         a, p = angle() if rng.random() < .8 else (rng.uniform(0, math.tau), .5)
         d = core * rng.random() ** .7 * (.3 + .8 * p)
         q = core * rng.uniform(.04, .2) * (1.2 - d / core * .6) * fine
-        M.tear(cx + math.cos(a) * d, cy + math.sin(a) * d, a + rng.normal(0, .25), q, q * rng.uniform(.4, 1 + 14 * core ** -.3), rng.uniform(.25, .9) ** 1.3, .3)
-    for _ in range(int(150 / fine)):  # trådar
+        M.tear(cx + math.cos(a) * d, cy + math.sin(a) * d, a + rng.normal(0, 1.1), q, q * rng.uniform(.2, 1.3), rng.uniform(.25, .9) ** 1.3, .3)
+    for _ in range(int(48 / fine)):  # trådar
         a, p = angle()
         r0 = core * rng.uniform(.35, .85)
         L = core * (.2 + rng.gamma(1.5, .4) * p)

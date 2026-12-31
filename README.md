@@ -33,7 +33,7 @@ Varje dator kör sin egen bil, så styrningen är alltid direkt. Värden bestäm
 Det finns inget fuskskydd. Spela med folk du känner.
 
 ## Var finns vad
-- `config/quality_profiles.json` grafikprofiler, `draft_mac` och `pc_60fps`
+- `config/quality_profiles.json` grafikprofiler, `draft_mac`, `mac_60fps` och `pc_60fps`
 - `refs/` dina foton av kvarteret, kopplas in via filnamn. Se [refs/README.md](refs/README.md)
 - `scripts/race` lopp och nät, `scripts/car` byggare och bil, `scripts/zombies` svärmen, `scripts/world` kvarteret
 - `qr_controller/` mobilkontrollen: webbsida och QR-kod

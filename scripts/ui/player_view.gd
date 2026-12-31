@@ -22,6 +22,7 @@ var _toast_t := 0.0
 var _look := Vector3.ZERO
 var _was_back := false
 var _edge: ShaderMaterial
+var _lens: ShaderMaterial
 var _drops: Array[Vector3] = [] ## x,y,storlek: stänk på "rutan" som tonar bort
 var _drop_age: Array[float] = []
 
@@ -49,6 +50,10 @@ func setup(car_: Car, race_: Node, world: World3D) -> void:
 	_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_tex.stretch_mode = TextureRect.STRETCH_SCALE
 	_tex.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_lens = ShaderMaterial.new()
+	_lens.shader = preload("res://shaders/view_lens.gdshader")
+	_lens.set_shader_parameter("splats", preload("res://assets/blood/splats.png"))
+	_tex.material = _lens
 	add_child(_tex)
 	_crush = ColorRect.new()
 	_crush.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -91,6 +96,7 @@ func setup(car_: Car, race_: Node, world: World3D) -> void:
 
 func _quality() -> void:
 	Quality.apply_viewport(sub)
+	_lens.set_shader_parameter("wet", 1.0 if Quality.p.glow else 0.0)
 
 
 ## Full skärmupplösning per vy, även när gränssnittet är skalat (1440p/4K).
@@ -169,6 +175,16 @@ func _process(dt: float) -> void:
 	else:
 		_chase(dt)
 	_edge.set_shader_parameter("flash", _flash)
+	var dv := PackedVector4Array()
+	var cv := PackedFloat32Array()
+	for i in 3:
+		var on := i < _drops.size()
+		dv.append(Vector4(_drops[i].x, _drops[i].y + _drop_age[i] * _drop_age[i] * 0.006, _drops[i].z * 1.25, _drop_age[i]) if on else Vector4.ZERO)
+		cv.append(int(_drops[i].x * 97.0 + 97.0) % 4 if on else 0)
+	_lens.set_shader_parameter("drop", dv)
+	_lens.set_shader_parameter("cell", cv)
+	_lens.set_shader_parameter("aspect", size.x / maxf(size.y, 1.0))
+	_lens.set_shader_parameter("speed", clampf(absf(car.speed) / 28.0, 0.0, 1.0))
 	_edge.set_shader_parameter("hurt", 0.0 if locked else clampf(1.0 - car.radiator / 55.0, 0.0, 1.0))
 	_hud.queue_redraw()
 
@@ -219,10 +235,6 @@ func _draw_hud() -> void:
 	var z := _hud.size
 	var u := clampf(z.y / 450.0, 0.7, 1.8)
 	var col := slot.color()
-	for i in _drops.size(): # stänk på rutan som sakta glider ner
-		var d := _drops[i]
-		var age := _drop_age[i]
-		Gore.splat(_hud, Vector2(d.x * z.x, d.y * z.y + age * age * 3.0 * u), d.z * z.y, int(d.x * 97.0) % 4, (d.y - 0.4) * 0.5, clampf((3.5 - age) / 1.6, 0.0, 0.92))
 	_hud.draw_rect(Rect2(Vector2.ZERO, z), Color(col, 0.9), false, 3.0 * u)
 	if locked:
 		_draw_locked(z, u)
@@ -270,7 +282,7 @@ func _draw_hud() -> void:
 		_text(Vector2(0, z.y * 0.24), _toast, int(26 * u), Color(Brand.SPRAY[0], minf(1.0, _toast_t)), HORIZONTAL_ALIGNMENT_CENTER, z.x)
 	var big: String = race.big_text(car)
 	if big != "":
-		var bw2 := (110.0 + 52.0 * big.length()) * u
+		var bw2 := maxf((110.0 + 52.0 * big.length()) * u, 330.0 * u)
 		Gore.stroke(_hud, Rect2(z.x * 0.5 - bw2 * 0.5, z.y * 0.52 - 98 * u, bw2, 124 * u), big.length())
 		_text(Vector2(0, z.y * 0.52), big, int(110 * u), Brand.CHALK, HORIZONTAL_ALIGNMENT_CENTER, z.x)
 

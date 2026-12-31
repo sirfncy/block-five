@@ -38,6 +38,30 @@ func _ready() -> void:
 	cam.fov = 30
 	add_child(cam)
 	get_viewport().msaa_3d = Viewport.MSAA_4X
+	if Quality.arg("what") == "zombies": # närbilder på alla fyra modellerna
+		var zr := ZombieRenderer.new()
+		add_child(zr)
+		for i in 8:
+			await get_tree().process_frame
+			zr.begin(PackedVector3Array([Vector3.ZERO]))
+			for m in 4:
+				for q in 3: # framifrån, från sidan, bakifrån
+					var z := Transform3D(Basis(Vector3.UP, PI + q * 1.9), Vector3(m * 1.35 - 2.0, 0, -q * 1.7))
+					zr.add(m, z, q % 2, 0.3 + m * 0.2, 0.13 + m * 0.21 + q * 0.09, 0.25 + 0.25 * q)
+			zr.flush()
+		cam.fov = 30
+		cam.position = Vector3(0, 1.75, 6.4)
+		cam.look_at(Vector3(0, 0.95, -0.6))
+		await shoot("zombies1")
+		cam.fov = 17
+		cam.position = Vector3(-1.3, 1.65, 4.6)
+		cam.look_at(Vector3(-1.3, 1.35, 0))
+		await shoot("zombies2")
+		cam.position.x = 1.35
+		cam.look_at(Vector3(1.35, 1.35, 0))
+		await shoot("zombies3")
+		get_tree().quit()
+		return
 	if Quality.arg("what") == "shop":
 		for c in get_children():
 			if c != cam:

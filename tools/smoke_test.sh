@@ -4,7 +4,7 @@
 T="$(mktemp -d)"
 run() { "$GODOT" --headless "${@:2}" >"$T/$1.log" 2>&1; echo $? >"$T/$1.code"; }
 run regler --path . res://tools/smoke_test.tscn -- --part=rules --profile=draft_mac &
-run lopp-mac --fixed-fps 60 --path . res://tools/smoke_test.tscn -- --part=race --seed=3 --profile=draft_mac --no-server=1 &
+run lopp-mac --fixed-fps 60 --path . res://tools/smoke_test.tscn -- --part=race --seed=3 --profile=mac_60fps --no-server=1 &
 run lopp-pc --fixed-fps 60 --path . res://tools/smoke_test.tscn -- --part=race --seed=4 --profile=pc_60fps --no-server=1 &
 wait
 BAD=0

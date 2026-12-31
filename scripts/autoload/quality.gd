@@ -17,7 +17,7 @@ var _n := 0
 func _ready() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	profiles = data.profiles
-	var pick: String = data.default_by_platform.get(OS.get_name(), "draft_mac")
+	var pick: String = data.default_by_platform.get(OS.get_name(), "mac_60fps")
 	if FileAccess.file_exists(SAVE):
 		var s: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if s is Dictionary and profiles.has(s.get("profile", "")):
@@ -44,7 +44,7 @@ func use(name_: String, save := true) -> void:
 		var k := o.get_slice(":", 0)
 		if p.has(k):
 			p[k] = type_convert(float(o.get_slice(":", 1)), typeof(p[k]))
-	scale = p.viewport_scale
+	scale = _start_scale()
 	Engine.max_fps = int(p.max_fps)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if p.vsync else DisplayServer.VSYNC_DISABLED)
 	RenderingServer.directional_shadow_atlas_set_size(int(p.shadow_size), true)
@@ -56,12 +56,22 @@ func use(name_: String, save := true) -> void:
 	changed.emit()
 
 
+## Retinaskärmar i helskärm har tre gånger så många bildpunkter som 1080p: börja på en 3D-storlek som håller.
+func _start_scale() -> float:
+	var s: float = p.viewport_scale
+	if float(p.max_mpx) > 0.0:
+		var w := Vector2(DisplayServer.window_get_size())
+		s = minf(s, sqrt(float(p.max_mpx) * 1e6 / maxf(w.x * w.y, 1.0)))
+	return maxf(s, float(p.min_scale))
+
+
 func toggle() -> void:
 	var names := profiles.keys()
 	use(names[(names.find(active) + 1) % names.size()])
 
 
 func apply_viewport(vp: Viewport) -> void:
+	scale = minf(scale, _start_scale()) # fönstret kan ha blivit större sedan profilen valdes
 	_rescale(vp)
 	vp.msaa_3d = int(p.msaa) as Viewport.MSAA
 	vp.mesh_lod_threshold = 2.0 # fyra små vyer: ingen ser skillnaden, grafikkortet gör det

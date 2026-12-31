@@ -14,7 +14,7 @@ Vår egen kod har ingen vald licens än. Tills en licens finns gäller vanlig up
 | `woman` | Zombie Woman Character | [Mint](https://mint.gg/free-3d-models/zombie-woman-character) | CC0 1.0 |
 
 Modellerna är gjorda med Mints AI-verktyg. Nämn det om en butik frågar efter AI-innehåll (itch.io gör det).
-Gång och språng kommer från Mesh2Motion (CC0) via den animerade modellen. Förenkling, riggning, attack och kryp är gjorda i projektet (`tools/rig_zombies.py`).
+Gång och språng kommer från Mesh2Motion (CC0) via den animerade modellen. Förenkling, riggning, attack och kryp är gjorda i projektet (`tools/rig_zombies.py`). Ytorna (tygveck, hud, hår, sår och blod) är ombakade ovanpå originaltexturerna i `tools/skin_zombies.py`.
 
 ### Material och himmel
 Alla från [Poly Haven](https://polyhaven.com), CC0 1.0:

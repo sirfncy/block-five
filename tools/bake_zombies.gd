@@ -10,7 +10,9 @@ const CLIPS := ["walk", "run", "attack", "crawl"]
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("res://assets/zombies/baked")
 	for k in ZombieRenderer.MODELS:
-		_bake(k)
+		if not "--only-tex" in OS.get_cmdline_user_args():
+			_bake(k)
+		_textures(k)
 	print("BAKE OK")
 	get_tree().quit()
 
@@ -35,7 +37,6 @@ func _bake(name_: String) -> void:
 	var uvs := PackedVector2Array()
 	var idx := PackedInt32Array()
 	var srcs: Array[Dictionary] = []
-	var tex := {"albedo": null, "normal": null, "orm": null}
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin == null:
 			continue
@@ -43,11 +44,6 @@ func _bake(name_: String) -> void:
 		for s in mesh.get_surface_count():
 			var a := mesh.surface_get_arrays(s)
 			var base := verts.size()
-			var mat := mesh.surface_get_material(s) as BaseMaterial3D
-			if mat:
-				tex.albedo = mat.albedo_texture
-				tex.normal = mat.normal_texture
-				tex.orm = mat.roughness_texture
 			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 			verts.append_array(v)
 			norms.append_array(a[Mesh.ARRAY_NORMAL])
@@ -133,22 +129,21 @@ func _bake(name_: String) -> void:
 		print(name_, " lod", lod, ": ", arr[Mesh.ARRAY_INDEX].size() / 3, " trianglar")
 	ResourceSaver.save(ImageTexture.create_from_image(img_p), out + "_pos.res", ResourceSaver.FLAG_COMPRESS)
 	ResourceSaver.save(ImageTexture.create_from_image(img_n), out + "_nrm.res", ResourceSaver.FLAG_COMPRESS)
-	for t in tex:
-		if tex[t] == null:
-			push_error("saknar textur " + t)
-			continue
-		var im: Image = tex[t].get_image()
-		if im.is_compressed():
-			im.decompress()
-		im.convert(Image.FORMAT_RGB8)
-		var px := 512 if t == "orm" else 1024
-		if im.get_width() != px:
-			im.resize(px, px, Image.INTERPOLATE_LANCZOS)
-		im.generate_mipmaps(t == "normal")
-		im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB if t == "albedo" else Image.COMPRESS_SOURCE_GENERIC)
-		ResourceSaver.save(ImageTexture.create_from_image(im), out + "_%s.res" % t, ResourceSaver.FLAG_COMPRESS)
 	print(name_, " verts=", nv, " höjd=", (hi.y - lo.y))
 	root.queue_free()
+
+
+## Ytorna från tools/skin_zombies.py.
+func _textures(name_: String) -> void:
+	for t: String in ["albedo", "normal", "orm"]:
+		var im := Image.load_from_file(ProjectSettings.globalize_path("res://build/skin/%s_%s.png" % [name_, t]))
+		var px := 1024 if t == "orm" else 2048
+		if im.get_width() != px:
+			im.resize(px, px, Image.INTERPOLATE_LANCZOS)
+		im.convert(Image.FORMAT_RGBA8 if t == "albedo" else Image.FORMAT_RGB8)
+		im.generate_mipmaps(t == "normal")
+		im.compress(Image.COMPRESS_S3TC, {"albedo": Image.COMPRESS_SOURCE_SRGB, "normal": Image.COMPRESS_SOURCE_NORMAL, "orm": Image.COMPRESS_SOURCE_GENERIC}[t])
+		ResourceSaver.save(ImageTexture.create_from_image(im), "res://assets/zombies/baked/%s_%s.res" % [name_, t], ResourceSaver.FLAG_COMPRESS)
 
 
 ## Godots egen LOD-generator: färre trianglar, samma vertexlista (= samma VAT).
