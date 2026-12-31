@@ -21,7 +21,7 @@ func _ready() -> void:
 	add_child(main)
 	await wait(0.4)
 	var r: Race
-	if not Quality.arg("only") in ["hero", "solo"]:
+	if not Quality.arg("only") in ["hero", "solo", "crush"]:
 		Players.set_source(1, "bot")
 		await wait(0.2)
 		await shot("1_lobby")
@@ -48,6 +48,9 @@ func _ready() -> void:
 		main.spray()
 		await wait(1.9)
 		await shot("3_spray")
+	if not Quality.arg("only") in ["hero", "solo"]:
+		for i in 4:
+			Players.set_source(i, "bot")
 		main.race(false)
 		await wait(1.6)
 		await shot("4_nedrakning")
@@ -57,7 +60,9 @@ func _ready() -> void:
 		await wait(0.8)
 		await shot("5_svarm")
 		r.cars[1].crush()
-		await wait(3.0)
+		await wait(0.35)
+		await shot("6a_smallen")
+		await wait(2.65)
 		await shot("6_krossad")
 		main._dbg.visible = true
 		for c in r.cars:
@@ -72,6 +77,18 @@ func _ready() -> void:
 	main.race(false)
 	await wait(6.6)
 	await shot("8_solo")
+	if Quality.arg("only") == "crush":
+		# träffar mitt i bild, i olika skeden
+		var c0: Car = main._race.cars[0]
+		for i in 3:
+			main._race.fx.blood(c0.global_position - c0.global_basis.z * (4.0 + i * 2.5) + Vector3(i * 1.6 - 1.6, 1.0, 0), c0.linear_velocity * 0.75, 22)
+			await wait(0.07)
+		await shot("8b_traff")
+		main._race.cars[0].crush()
+		await wait(5.0)
+		await shot("6b_krossad_solo")
+		get_tree().quit()
+		return
 	# affischbild: bakåtvy med svärmen i hasorna, utan mätare
 	r = main._race
 	Players.set_source(0, "keyboard")

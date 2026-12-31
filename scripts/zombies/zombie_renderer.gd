@@ -44,6 +44,7 @@ func _build() -> void:
 		var base := "res://assets/zombies/baked/" + m
 		var mat := ShaderMaterial.new()
 		mat.shader = preload("res://shaders/zombie_vat.gdshader")
+		mat.set_shader_parameter("blood_tile", preload("res://assets/blood/blood_tile.png"))
 		mat.set_shader_parameter("pos_tex", load(base + "_pos.res"))
 		mat.set_shader_parameter("nrm_tex", load(base + "_nrm.res"))
 		for t in ["albedo", "normal", "orm"]:

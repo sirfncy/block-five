@@ -1,53 +1,62 @@
 shader_type canvas_item;
-// Krossad vy: blod som rinner in från kanterna, sprucket glas, urblekt rött mörker.
+// Krossad vy: linsen spricker och blod slår på glaset. Blodet bryter bilden bakom och rinner sakta.
+#include "res://shaders/blood.gdshaderinc"
 uniform float amount = 0.0;
 uniform float time_in = 0.0;
-uniform vec2 center = vec2(0.42, 0.46);
 uniform float aspect = 1.78;
 uniform float seed = 1.0;
-uniform sampler2D splats : filter_linear_mipmap;
-uniform sampler2D drips : filter_linear_mipmap, repeat_enable;
-vec4 splat(vec2 uv, vec2 at, float size, float rot, vec2 cell) {
-	vec2 d = (uv - at) / size;
-	d = mat2(vec2(cos(rot), sin(rot)), vec2(-sin(rot), cos(rot))) * d + 0.5;
-	vec4 t = textureLod(splats, (clamp(d, 0.004, 0.996) + cell) * 0.5, 0.0);
-	return t * step(max(abs(d.x - 0.5), abs(d.y - 0.5)), 0.495);
-}
-float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + seed) * 43758.5453); }
-float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-void fragment() {
-	vec2 q = (UV - center) * vec2(aspect, 1.0);
-	float r = length(q);
-	float a = atan(q.y, q.x);
-	// radiella sprickor med knyck + ringar
-	float k = a / 6.28318 * 15.0 + (n2(vec2(r * 5.0, a * 2.0)) - 0.5) * 0.9;
-	float id = floor(k);
-	float d = abs(fract(k) - 0.5) * r * 0.42;
-	float ray = smoothstep(0.0028, 0.0, abs(d - 0.0)) * step(r, 0.35 + h(vec2(id, 3.0)) * 1.3);
-	float rr = r * 7.0 + h(vec2(id, 1.0)) * 0.9;
-	float ring = smoothstep(0.035, 0.0, abs(fract(rr) - 0.5) - 0.0) * step(h(vec2(id, floor(rr))), 0.55) * step(r, 0.6);
-	float glass = clamp(ray + ring * 0.7, 0.0, 1.0) * step(0.02, amount);
-	float facet = (h(vec2(id, floor(rr))) - 0.5) * 0.16 * step(r, 0.75);
-	// blod: tre stora stänk som slår på rutan, sedan rinner det uppifrån
-	float vig = smoothstep(0.25, 0.95, length((UV - 0.5) * vec2(1.15, 1.25)));
-	vec2 p = UV * vec2(aspect, 1.0);
-	vec4 s1 = splat(p, vec2(center.x * aspect, center.y - 0.04), 1.55, seed, vec2(0.0, 0.0));
-	vec4 s2 = splat(p, vec2(aspect * 0.86, 0.2), 1.05, seed * 2.0, vec2(1.0, 1.0)) * step(0.12, time_in);
-	vec4 s3 = splat(p, vec2(aspect * 0.12, 0.84), 1.2, seed * 3.0, vec2(1.0, 0.0)) * step(0.22, time_in);
-	vec4 dr = texture(drips, vec2(UV.x * aspect * 0.5 + seed, UV.y * 0.9 + 1.02 * max(0.0, 1.0 - smoothstep(0.3, 4.0, time_in))));
-	dr.a *= step(UV.y * 0.9 + 1.02 * max(0.0, 1.0 - smoothstep(0.3, 4.0, time_in)), 0.99);
-	vec3 c = vec3(0.045, 0.0, 0.004);
-	float dark = (0.36 + vig * 0.5) * amount;
-	float blood = 0.0;
-	for (int i = 0; i < 4; i++) {
-		vec4 t = i == 0 ? s1 : (i == 1 ? s2 : (i == 2 ? s3 : dr));
-		c = mix(c, t.rgb, t.a);
-		blood = max(blood, t.a);
+uniform sampler2D view : filter_linear, repeat_disable;
+uniform sampler2D lens : filter_linear_mipmap, repeat_disable;
+uniform sampler2D lens_time : filter_linear, repeat_disable;
+uniform sampler2D glass : filter_linear_mipmap, repeat_disable;
+
+vec3 soft(vec2 uv, float r) { // oskarp bild bakom vätskan
+	vec3 s = vec3(0.0);
+	for (int i = 0; i < 9; i++) {
+		float a = float(i) * 2.4, d = r * sqrt(float(i) / 8.0);
+		s += texture(view, uv + vec2(cos(a), sin(a) * aspect) * d).rgb;
 	}
-	blood *= amount;
-	float al = max(blood * 0.95, dark);
-	c += facet * (1.0 - blood);
-	c = mix(c, vec3(0.86, 0.92, 0.95), glass * 0.85);
-	COLOR = vec4(c, max(al, glass * 0.85));
+	return s / 9.0;
+}
+void fragment() {
+	float flip = step(0.5, fract(seed * 0.37));
+	vec2 p = UV;
+	p.x = mix(p.x, 1.0 - p.x, flip);
+	float fit = 1.7778 / aspect; // fyll rutan utan att dra ut dropparna
+	p = fit > 1.0 ? vec2((p.x - 0.5) / fit + 0.5, p.y) : vec2(p.x, (p.y - 0.4) * fit + 0.4);
+	vec2 at = vec2(0.44, 0.4);
+
+	// glaset: brott som lyser och en skugga bredvid, bilden hoppar lite i varje skärva
+	vec2 g = (p - at) * vec2(1.7778, 1.0) / 1.5 + 0.5;
+	vec3 gl = texture(glass, g).rgb * step(max(abs(g.x - 0.5), abs(g.y - 0.5)), 0.499) * step(0.02, amount);
+	float sect = floor((atan(p.y - at.y, (p.x - at.x) * 1.78) + 3.1416) * 2.2);
+	vec2 jump = (fract(sin(vec2(sect, sect + 7.0) * 12.9898) * 43758.5453) - 0.5) * 0.012 * smoothstep(0.75, 0.0, length(p - at));
+	vec2 uv = UV + (jump + gl.b * 0.004) * amount;
+
+	// bakgrunden: mörk, urblekt, röd i kanterna
+	vec3 c = mix(texture(view, uv).rgb, soft(uv, 0.0035), 0.6 * amount);
+	float lum = dot(c, vec3(0.3, 0.59, 0.11));
+	float vig = smoothstep(0.2, 0.85, length((UV - 0.5) * vec2(1.1, 1.2)));
+	vec3 dead = mix(vec3(lum), c, 0.45) * vec3(0.78, 0.6, 0.58) * (1.0 - 0.8 * vig);
+	c = mix(c, dead, amount);
+	c = c * (1.0 - gl.g * 0.5) + vec3(0.75, 0.82, 0.86) * gl.r * 0.55;
+
+	// blodet
+	float now = time_in < 0.6 ? time_in * 0.2 : 0.12 + 0.86 * (1.0 - exp(-(time_in - 0.6) * 0.3));
+	float born = texture(lens_time, p).r;
+	float seen = smoothstep(born, born + 0.008, now);
+	vec4 b = texture(lens, p);
+	float m = b.a * seen;
+	if (m > 0.003) {
+		vec2 n = (b.rg * 2.0 - 1.0) * vec2(1.0 - 2.0 * flip, 1.0);
+		float front = born > 0.14 ? smoothstep(0.05, 0.0, now - born) : 0.0; // droppen som drar rännilen
+		float t = clamp(b.b + front * 0.35, 0.0, 1.0);
+		vec3 back = soft(uv - n * (0.02 + 0.05 * t), 0.006) * (1.0 - 0.6 * vig);
+		vec3 bl = blood(n, clamp(t * 1.25 + 0.05, 0.0, 1.0), back, 1.0) * vec3(0.8, 0.72, 0.72) * (1.0 - 0.45 * vig);
+		c = mix(c, bl, m);
+		c += vec3(0.8, 0.6, 0.55) * gl.r * 0.16 * m; // sprickan anas genom blodet
+	} else {
+		c *= 1.0 - 0.45 * textureLod(lens, p - vec2(0.0016, 0.003), 3.0).a * smoothstep(born, born + 0.05, now); // skugga under droppkanten
+	}
+	COLOR = vec4(c, 1.0);
 }

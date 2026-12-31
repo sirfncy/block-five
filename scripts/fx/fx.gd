@@ -3,6 +3,7 @@ extends Node3D
 ## Allt skräp med tak från kvalitetsprofilen: debris-kroppar, blod, glas, fläckar.
 
 var drops: ShardPool
+var bursts: BloodBurst
 var shards: ShardPool
 var decals: DecalPool
 var _bodies: Array[RigidBody3D] = []
@@ -25,8 +26,8 @@ func _build() -> void:
 	drops = ShardPool.new()
 	add_child(drops)
 	var bm := StandardMaterial3D.new()
-	bm.albedo_color = Color(0.32, 0.008, 0.012)
-	bm.roughness = 0.15
+	bm.albedo_color = Color(0.34, 0.012, 0.014)
+	bm.roughness = 0.06
 	var sp := SphereMesh.new()
 	sp.radius = 0.5
 	sp.height = 1.0
@@ -34,8 +35,11 @@ func _build() -> void:
 	sp.rings = 3
 	drops.setup(int(Quality.p.blood_drops_max), sp, bm, 2.2, 0.0, true)
 	drops.on_land = func(p: Vector3, s: float) -> void:
-		if s > 0.075 and randf() < 0.5:
-			decals.stamp(p, s * randf_range(4.0, 9.0))
+		if s > 0.034 and randf() < 0.6:
+			decals.stamp(p, s * randf_range(7.0, 15.0))
+	bursts = BloodBurst.new()
+	add_child(bursts)
+	bursts.setup(14 if int(Quality.p.blood_drops_max) < 200 else 56)
 	shards = ShardPool.new()
 	add_child(shards)
 	var gm := StandardMaterial3D.new()
@@ -142,9 +146,18 @@ func debris_box(xf: Transform3D, size: Vector3, color: Color, vel: Vector3, emis
 func blood(at: Vector3, vel: Vector3, n: int) -> void:
 	if int(Quality.p.blood_drops_max) < 200:
 		n = int(ceil(n * 0.4))
+	else:
+		n = int(n * 1.5)
 	for i in n:
 		var r := Vector3(randfn(0, 1), absf(randfn(0.6, 0.8)), randfn(0, 1)) * 2.4
-		drops.emit(at + r * 0.06, vel * randf_range(0.25, 0.95) + r, randf_range(0.035, 0.13))
+		# många små droppar, få stora
+		drops.emit(at + r * 0.06, vel * randf_range(0.25, 1.05) + r, 0.012 + 0.05 * pow(randf(), 2.6))
+	var side := Vector3(randfn(0, 1), absf(randfn(0.8, 0.6)), randfn(0, 1))
+	var k := clampf(n / 24.0, 0.35, 1.3)
+	bursts.burst(at, vel * 0.7 + side * 1.6, randf_range(0.8, 1.3) * k, 0.0)
+	if n > 7:
+		bursts.burst(at + side * 0.12, vel * 0.45 - side * 1.3, randf_range(0.7, 1.1) * k, 0.0)
+		bursts.burst(at, vel * 0.5 + Vector3.UP, randf_range(1.2, 1.8) * k, 1.0)
 	decals.stamp(at + vel * 0.12, randf_range(1.1, 2.3), vel)
 
 

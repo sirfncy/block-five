@@ -13,6 +13,8 @@ git fetch -q --tags origin && [ -z "$(git log HEAD..origin/main --oneline 2>/dev
 git rev-parse -q --verify "refs/tags/v$V" >/dev/null && stop "version $V finns redan"
 LAST="$(git tag -l 'v*' | sed s/v// | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)"
 [ -z "$LAST" ] || [ "$(printf '%s\n%s\n' "$LAST" "$V" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" = "$V" ] || stop "$V är äldre än $LAST"
+# en uppladdning som står still i en minut avbryts och görs om
+push() { for _ in 1 2 3; do git -c http.postBuffer=209715200 -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 push -q origin main && return; sleep 5; done; return 1; }
 undo() { git checkout -q -- . && git clean -fdq releases; stop "$1. Inget är släppt"; }
 
 echo "1/4 Testar…"
@@ -36,7 +38,7 @@ python3 tools/make_update.py pack "$V" build || undo "uppdateringspaketet"
 python3 tools/update_page.py "$NOTES" || undo "sidan"
 
 echo "3/4 Pushar…"
-git add -A && git commit -q -m "Version $V – $NAME" -m "$NOTES" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>" && git push -q origin main || stop "pushen gick inte igenom, inget är släppt"
+git add -A && git commit -q -m "Version $V – $NAME" -m "$NOTES" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>" && push || stop "pushen gick inte igenom, inget är släppt"
 
 echo "4/4 Lägger ut…"
 gh release create "v$V" build/block-five-windows.zip build/block-five-mac.zip build/update-windows.zip build/update-macos.zip build/update.json \

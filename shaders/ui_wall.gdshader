@@ -18,7 +18,9 @@ void fragment() {
 	c = c * vec3(1.0, 0.8, 0.62) * li * 0.55 * dark + c * vec3(0.045, 0.05, 0.065) * dark;
 	vec3 b = texture(blood_tile, p * 0.62 + 0.1).rgb;
 	float bl = smoothstep(0.5, 0.56, max(b.r, b.g)) * smoothstep(0.35, 1.0, length((UV - 0.5) * vec2(1.7, 1.5)));
-	c = mix(c, vec3(0.3, 0.005, 0.01) * (0.18 + li * 1.1), bl);
+	c = mix(c, mix(vec3(0.42, 0.016, 0.014), vec3(0.15, 0.002, 0.005), smoothstep(0.15, 0.9, b.b)) * (0.34 + li * 1.7), bl * (0.7 + 0.28 * b.b));
+	vec2 bn = vec2(b.b - texture(blood_tile, p * 0.62 + vec2(0.1018, 0.1)).b, b.b - texture(blood_tile, p * 0.62 + vec2(0.1, 0.1018)).b);
+	c += vec3(0.9, 0.75, 0.65) * bl * li * smoothstep(0.1, 0.32, dot(bn, normalize(vec2(-d.x, -d.y))) * 2.2) * 0.8; // våt kant mot lampan
 	c *= 1.0 - 0.75 * smoothstep(0.35, 1.05, length((UV - 0.5) * vec2(1.25, 1.35)));
 	c += (h(px + fract(TIME) * 91.0) - 0.5) * 0.025;
 	COLOR = vec4(max(c, vec3(0.0)), 1.0);

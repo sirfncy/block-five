@@ -55,8 +55,9 @@ func setup(car_: Car, race_: Node, world: World3D) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/crushed.gdshader")
 	m.set_shader_parameter("seed", randf() * 50.0)
-	m.set_shader_parameter("splats", Gore.SPLATS)
-	m.set_shader_parameter("drips", Gore.DRIPS)
+	m.set_shader_parameter("view", sub.get_texture())
+	for k in ["lens", "lens_time", "glass"]:
+		m.set_shader_parameter(k, load("res://assets/blood/%s.png" % k))
 	_crush.material = m
 	_crush.visible = false
 	add_child(_crush)
@@ -121,8 +122,10 @@ func _on_bump(k: float) -> void:
 	if k > 0.2:
 		Phones.haptic(slot.index, "hit", k)
 	if car.blood_amount > 0.0 and k < 0.75:
-		for i in 2:
-			_drops.append(Vector3(randf(), randf() * 0.8, randf_range(0.12, 0.42)))
+		# stänk på linsen: högst tre åt gången och mest ute i kanterna, så att vägen syns
+		for i in 2 if _drops.size() < 2 else (1 if _drops.size() < 3 else 0):
+			var x := randf_range(-0.02, 0.24)
+			_drops.append(Vector3(x if randf() < 0.5 else 1.0 - x, randf_range(0.12, 0.85), 0.16 + 0.34 * pow(randf(), 1.6)))
 			_drop_age.append(0.0)
 
 
@@ -219,7 +222,7 @@ func _draw_hud() -> void:
 	for i in _drops.size(): # stänk på rutan som sakta glider ner
 		var d := _drops[i]
 		var age := _drop_age[i]
-		Gore.splat(_hud, Vector2(d.x * z.x, d.y * z.y + age * age * 3.0 * u), d.z * z.y, int(d.x * 97.0) % 4, d.y * TAU, clampf((3.5 - age) / 1.6, 0.0, 0.92))
+		Gore.splat(_hud, Vector2(d.x * z.x, d.y * z.y + age * age * 3.0 * u), d.z * z.y, int(d.x * 97.0) % 4, (d.y - 0.4) * 0.5, clampf((3.5 - age) / 1.6, 0.0, 0.92))
 	_hud.draw_rect(Rect2(Vector2.ZERO, z), Color(col, 0.9), false, 3.0 * u)
 	if locked:
 		_draw_locked(z, u)
@@ -283,10 +286,11 @@ func _bar(p: Vector2, name_: String, v: float, u: float) -> void:
 func _draw_locked(z: Vector2, u: float) -> void:
 	if _lock_t < 0.7:
 		return
-	var kw := minf(z.x * 0.8, 520 * u)
-	var grow := clampf((_lock_t - 0.7) / 0.16, 0.0, 1.0)
-	Gore.stroke(_hud, Rect2(z.x * 0.5 - kw * 0.5, z.y * 0.5 - 84 * u, kw, 112 * u), 1, Color.WHITE, false, grow)
+	# texten dunkar in: stor och genomskinlig först, sedan på plats
+	var grow := smoothstep(0.0, 1.0, (_lock_t - 0.7) / 0.18)
+	var big := int(84 * u * lerpf(1.7, 1.0, grow))
+	_hud.draw_string(Brand.font(), Vector2(3 * u, z.y * 0.5 + 5 * u), "KROSSAD", HORIZONTAL_ALIGNMENT_CENTER, z.x, big, Color(0, 0, 0, 0.6 * grow))
+	_text(Vector2(0, z.y * 0.5), "KROSSAD", big, Color(Brand.CHALK, grow), HORIZONTAL_ALIGNMENT_CENTER, z.x)
 	if grow < 1.0:
 		return
-	_text(Vector2(0, z.y * 0.5), "KROSSAD", int(84 * u), Brand.CHALK, HORIZONTAL_ALIGNMENT_CENTER, z.x)
 	_text(Vector2(0, z.y * 0.5 + 52 * u), "%s – VARV %d AV 5 – %d ZOMBIES MED I FALLET" % [slot.label(), car.lap(), car.zombies_hit], int(20 * u), Brand.CHALK, HORIZONTAL_ALIGNMENT_CENTER, z.x)

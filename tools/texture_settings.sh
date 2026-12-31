@@ -15,5 +15,9 @@ for f in assets/props/*.jpg.import assets/blood/*.png.import; do
 done
 # gränssnittets blod ritas platt: liten fil, ingen blockkomprimering
 sed -i '' -e 's|^compress/mode=.*|compress/mode=1|' -e 's|^compress/lossy_quality=.*|compress/lossy_quality=0.86|' assets/blood/ui_*.png.import
+# linsens blod och glas ligger tätt på skärmen: helt utan förluster
+sed -i '' -e 's|^compress/mode=.*|compress/mode=0|' assets/blood/lens.png.import assets/blood/lens_time.png.import assets/blood/glass.png.import
+# lutningarna tål inte den enklare blockkomprimeringen
+for f in splats drips brush hand blood_tile; do sed -i '' -e 's|^compress/high_quality=.*|compress/high_quality=true|' "assets/blood/$f.png.import"; done
 rm -f .godot/b5_stamp
 . tools/_godot.sh

@@ -7,6 +7,7 @@ uniform sampler2D nrm_tex : filter_nearest, repeat_disable;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap;
+uniform sampler2D blood_tile : filter_linear_mipmap, repeat_enable;
 uniform int frames = 16;
 varying float tint;
 varying float gore;
@@ -52,7 +53,12 @@ void fragment() {
 	float dirt = smoothstep(0.35, 0.8, n) * 0.55 + smoothstep(0.75, 0.0, lp.y) * 0.4;
 	c = mix(c, vec3(0.045, 0.036, 0.028), clamp(dirt, 0.0, 0.7));
 	float wet = smoothstep(0.98 - gore * 0.55, 1.05 - gore * 0.5, noise(lp * 4.0 + tint * 90.0) * 0.7 + noise(lp * 19.0) * 0.2 + 0.13);
-	ALBEDO = mix(c, vec3(0.085, 0.004, 0.005) * (0.5 + 0.9 * n), wet);
-	ROUGHNESS = mix(clamp(rough + 0.2 + dirt * 0.3, 0.45, 1.0), 0.24, wet);
-	SPECULAR = 0.4;
+	// stänk och rännilar ovanpå de genomblöta fläckarna
+	vec3 bt = texture(blood_tile, vec2(lp.x + lp.z * 0.7, -lp.y) * 0.75 + tint * vec2(7.3, 3.1)).rgb;
+	float drip = smoothstep(0.0, 0.08, max(bt.r, bt.g) - (1.0 - gore * 0.95));
+	float thick = clamp(max(wet * (0.35 + 0.75 * n), drip * bt.b), 0.0, 1.0);
+	wet = max(wet * 0.95, drip * 0.9);
+	ALBEDO = mix(c, mix(vec3(0.13, 0.004, 0.003), vec3(0.018, 0.0002, 0.0006), smoothstep(0.1, 0.85, thick)), wet);
+	ROUGHNESS = mix(clamp(rough + 0.2 + dirt * 0.3, 0.45, 1.0), mix(0.42, mix(0.34, 0.13, drip), thick), wet);
+	SPECULAR = 0.45;
 }

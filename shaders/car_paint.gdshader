@@ -169,8 +169,8 @@ void fragment() {
 		bl = smoothstep(1.0 - amt * 0.93, 1.04 - amt * 0.93, v);
 		bl = max(bl, smoothstep(0.66, 0.74, big * 0.6 + mid * 0.25 + amt * 0.32) * 0.85); // utsmetat
 		float thick = clamp(max(bt.b, b2.b * 0.6), 0.0, 1.0) * bl;
-		c = mix(c, mix(vec3(0.16, 0.007, 0.005), vec3(0.055, 0.001, 0.002), thick), bl * 0.96);
-		rough = mix(rough, mix(0.36, 0.1, thick), bl);
+		c = mix(c, mix(vec3(0.17, 0.004, 0.003), vec3(0.014, 0.0, 0.0005), smoothstep(0.05, 0.8, thick)), bl * (0.72 + 0.26 * thick));
+		rough = mix(rough, mix(0.26, 0.05, thick), bl);
 		metal *= 1.0 - bl;
 		bump *= 1.0 - bl * 0.6;
 	}
