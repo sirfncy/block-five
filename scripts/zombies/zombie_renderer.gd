@@ -21,6 +21,9 @@ var _eyes := PackedVector3Array()
 var _near2 := 0.0
 var _freeze2 := 0.0
 var _cull2 := 0.0
+var _shade: MultiMesh ## markskuggor under zombies och bilar
+var _sbuf := PackedFloat32Array()
+var _sn := 0
 
 
 func _ready() -> void:
@@ -40,6 +43,9 @@ func _build() -> void:
 	_near2 = pow(Quality.p.zombie_lod_near_m, 2)
 	_freeze2 = pow(Quality.p.zombie_lod_freeze_m, 2)
 	_cull2 = pow(Quality.p.zombie_cull_m, 2)
+	_shade = Contact.multi(_cap + 8, self)
+	_sbuf.resize((_cap + 8) * STRIDE)
+	_sbuf.fill(0.0)
 	for m in MODELS:
 		var base := "res://assets/zombies/baked/" + m
 		var mat := ShaderMaterial.new()
@@ -78,6 +84,26 @@ func begin(eyes: PackedVector3Array) -> void:
 	_n.fill(0)
 	near_count = 0
 	far_count = 0
+	_sn = 0
+
+
+## Skugga på marken. size = bredd och längd i meter, dark = 0..1.
+func shade(b: Basis, o: Vector3, size: Vector2, dark: float, boxy := 0.0) -> void:
+	var j := _sn * STRIDE
+	if j + STRIDE > _sbuf.size():
+		return
+	_sn += 1
+	var t := Contact.under(b, o, size)
+	_sbuf[j] = t.basis.x.x
+	_sbuf[j + 2] = t.basis.z.x
+	_sbuf[j + 3] = t.origin.x
+	_sbuf[j + 5] = 1.0
+	_sbuf[j + 7] = t.origin.y
+	_sbuf[j + 8] = t.basis.x.z
+	_sbuf[j + 10] = t.basis.z.z
+	_sbuf[j + 11] = t.origin.z
+	_sbuf[j + 12] = dark
+	_sbuf[j + 13] = boxy
 
 
 ## model = index i MODELS, clip = WALK.., phase = 0..1
@@ -100,6 +126,8 @@ func add(model: int, xf: Transform3D, clip: int, phase: float, tint: float, gore
 		near_count += 1
 	else:
 		far_count += 1
+	if lod == 0 and o.y < 1.0:
+		shade(xf.basis, o, Vector2(1.15, 2.1) if clip == CRAWL else Vector2(1.15, 1.15), 0.62 * (1.0 - clampf(o.y, 0.0, 1.0)))
 	var f := fposmod(phase, 1.0) * FRAMES
 	if d > _freeze2: # långt bort: halverad animationstakt syns inte
 		f = floorf(f * 0.25) * 4.0
@@ -127,6 +155,9 @@ func add(model: int, xf: Transform3D, clip: int, phase: float, tint: float, gore
 
 
 func flush() -> void:
+	if _sn > 0:
+		_shade.buffer = _sbuf
+	_shade.visible_instance_count = _sn
 	for k in _mm.size():
 		if _n[k] > 0:
 			_mm[k].buffer = _buf[k]

@@ -1,18 +1,19 @@
 shader_type spatial;
-// Mark: skannad yta + stora variationer, sprickor och vattenpölar i världskoordinater.
+// Mark: skannad yta + sprickor, tjärskarvar, fläckar och vattenpölar ur ground.png i världskoordinater.
 uniform sampler2D surf_col : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D surf_nor : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D surf_arm : filter_linear_mipmap_anisotropic;
+uniform sampler2D ground : filter_linear_mipmap_anisotropic, repeat_enable; // R sprickor, G tjära, B höjd, A fläckar
 uniform vec4 tint : source_color = vec4(0.8, 0.8, 0.8, 1.0);
+uniform vec4 walls = vec4(0.0, 0.0, 9999.0, 9999.0); // husens innerkant och ytterkant, för skuggan vid väggen
 uniform float tile_m = 2.2;
 uniform float cracks = 1.0;
 uniform float slab = 0.0; // >0 = plattor (trottoar)
+uniform float lanes = 0.0; // 1 = vägbana: UV.y är meter från mittlinjen
 uniform float wetness = 1.0;
 uniform float rain = 0.0;
 varying vec3 wp;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 // ringar där dropparna slår ner
 vec2 rings(vec2 q, float t) {
 	vec2 o = vec2(0.0);
@@ -35,41 +36,75 @@ void vertex() {
 }
 void fragment() {
 	vec2 p = wp.xz;
-	vec2 uv = vec2(p.x, p.y) / tile_m;
+	vec2 uv = p / tile_m;
 	vec2 uv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / (tile_m * 3.7); // bryter upprepningen
-	float mixer = smoothstep(0.35, 0.65, n2(p * 0.23 + 3.0));
+	vec4 g = texture(ground, p / 12.0);
+	vec4 g2 = texture(ground, mat2(vec2(0.6, 0.8), vec2(-0.8, 0.6)) * p / 31.0 + 0.37);
+	float mixer = smoothstep(0.4, 0.6, g2.b);
 	vec3 col = mix(texture(surf_col, uv).rgb, texture(surf_col, uv2).rgb, mixer * 0.55);
 	vec3 arm = mix(texture(surf_arm, uv).rgb, texture(surf_arm, uv2).rgb, mixer * 0.55);
 	vec3 nor = texture(surf_nor, uv).rgb;
-	col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.35) * tint.rgb;
-	float big = n2(p * 0.11) * 0.6 + n2(p * 0.43) * 0.4;
-	col *= 0.62 + big * 0.7;
-	float patchy = step(0.72, h(floor(p / vec2(5.0, 3.4)))) * step(slab, 0.0); // lagningar
-	col *= 1.0 - patchy * 0.28;
-	// sprickor: smala kanter i ett förvridet brus
-	vec2 q = p + vec2(n2(p * 1.7), n2(p * 1.7 + 9.0)) * 0.7;
-	float crack = smoothstep(0.014, 0.0, abs(n2(q * 0.55) - 0.5)) * smoothstep(0.5, 0.62, n2(p * 0.1 + 7.0)) * cracks;
-	col *= 1.0 - crack * 0.75;
-	float low = n2(p * 0.17 + 21.0) * 0.55 + n2(p * 0.61) * 0.3 + n2(p * 2.3) * 0.1;
+	col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.4) * tint.rgb;
+	col *= 0.55 + g2.b * 0.55 + g.b * 0.35;
+	float low = g2.b * 0.62 + g.b * 0.38;
 	float gap = 0.0;
+	float tar = 0.0, crack = g.r * cracks;
 	if (slab > 0.0) {
-		vec2 g = fract(p / slab);
-		gap = 1.0 - smoothstep(0.0, 0.022, min(min(g.x, 1.0 - g.x), min(g.y, 1.0 - g.y)));
-		col *= (0.86 + 0.24 * h(floor(p / slab))) * (1.0 - gap * 0.7);
-		low -= 0.05;
+		vec2 q = p / slab;
+		vec2 id = floor(q);
+		vec2 f = fract(q);
+		vec2 e = min(f, 1.0 - f);
+		gap = 1.0 - smoothstep(0.004, 0.02, min(e.x, e.y));
+		float r = h(id);
+		col *= (0.72 + 0.5 * r) * (1.0 - gap * 0.75);
+		nor.xy += (vec2(r, h(id + 5.0)) - 0.5) * 0.05; // plattorna har satt sig olika
+		nor.xy += vec2(f.x < 0.5 ? -1.0 : 1.0, f.y < 0.5 ? 1.0 : -1.0) * vec2(smoothstep(0.035, 0.01, e.x), smoothstep(0.035, 0.01, e.y)) * 0.22;
+		low += (r - 0.5) * 0.09 - 0.02 + gap * 0.05;
+		crack *= step(0.72, h(id + 11.0));
+	} else {
+		tar = g.g * step(0.5, lanes);
 	}
-	float damp = smoothstep(0.36, 0.56, low) * wetness;   // mörk, fuktig yta
-	float puddle = smoothstep(0.56, 0.6, low - arm.r * 0.03) * wetness; // stående vatten
-	col *= mix(1.0, 0.52, max(damp, puddle));
+	if (lanes > 0.5) { // vägen är välvd: vattnet rinner till kanten och ligger i hjulspåren
+		float l = abs(UV.y);
+		low += 0.17 * smoothstep(4.7, 6.2, l) - 0.055 * smoothstep(1.6, 0.0, l);
+		float rut = smoothstep(0.42, 0.0, abs(abs(l - 3.2) - 0.8));
+		low += 0.05 * rut;
+		col *= 1.0 - 0.16 * rut;
+		arm.g -= 0.08 * rut; // polerat av däck
+		col = mix(col, col * vec3(0.62, 0.55, 0.45), smoothstep(5.7, 6.35, l) * 0.8); // slam i rännstenen
+	}
+	col = mix(col, col * 0.34, tar * 0.85);
+	col *= 1.0 - crack * 0.78;
+	col *= 1.0 - g.a * 0.42;
+	float grain = (1.0 - arm.r) * 0.12 + crack * 0.05;
+	float dist = -VERTEX.z;
+	float damp = smoothstep(0.4, 0.55, low + grain) * wetness;    // mörk, fuktig yta
+	float film_ = smoothstep(0.49, 0.6, low + grain) * wetness;  // vatten mellan stenarna
+	float puddle = smoothstep(0.555, 0.615, low + grain * 0.4) * wetness; // stående vatten
+	col *= mix(1.0, 0.5, max(damp, film_));
+	col = mix(col, vec3(0.02, 0.019, 0.017), puddle * 0.55); // grumligt
+	float rough = clamp(arm.g * 1.02, 0.45, 1.0);
+	rough = mix(rough, 0.4, max(tar * 0.8, damp));
+	rough = mix(rough, 0.2, film_ * 0.85);
+	rough = mix(rough, 0.025 + 0.05 * smoothstep(5.0, 45.0, dist), puddle);
+	// skuggan där marken möter husen
+	vec2 a = abs(p);
+	float wall_d = min(max(a.x - walls.x, a.y - walls.y), min(walls.z - a.x, walls.w - a.y));
+	float ao = mix(0.35, 1.0, smoothstep(-0.05, 1.1, wall_d));
+	col *= mix(0.6, 1.0, smoothstep(0.0, 0.5, wall_d));
 	ALBEDO = col;
-	AO = arm.r * (1.0 - gap * 0.5);
-	ROUGHNESS = mix(mix(clamp(arm.g * 1.02, 0.5, 1.0), 0.36, damp), 0.035, puddle);
-	SPECULAR = mix(0.5, 0.65, puddle);
+	AO = arm.r * (1.0 - gap * 0.5) * (1.0 - crack * 0.5) * ao;
+	AO_LIGHT_AFFECT = 0.3;
+	ROUGHNESS = rough;
+	SPECULAR = mix(0.5, 0.3, puddle);
 	vec3 water = vec3(0.5, 0.5, 1.0);
-	float near = smoothstep(26.0, 6.0, -VERTEX.z);
+	// vinden krusar ytan en aning
+	vec2 wv = p * 0.23 + vec2(TIME * 0.021, TIME * 0.013);
+	water.xy += (vec2(texture(ground, wv).b, texture(ground, wv.yx + 0.5).b) - 0.5) * 0.035;
+	float near = smoothstep(17.0, 4.0, dist);
 	if (rain * puddle * near > 0.01) {
-		water.xy += rings(p * 3.2, TIME) * 0.16 * rain * near;
+		water.xy += rings(p * 3.2, TIME) * 0.13 * rain * near;
 	}
-	NORMAL_MAP = mix(nor, water, puddle * 0.96);
-	NORMAL_MAP_DEPTH = 1.25 - damp * 0.3;
+	NORMAL_MAP = mix(mix(nor, water, film_ * 0.45), water, puddle * 0.97);
+	NORMAL_MAP_DEPTH = 1.35 - damp * 0.3;
 }

@@ -4,7 +4,7 @@ extends Node3D
 ## brandtrappor, fläktar, stuprör, ledningar, gammalt blod och regn. Ritas som MultiMesh.
 ## Hus som har ett eget foto i refs/ får inget fastskruvat på sig.
 
-const MODELS := "res://assets/street/street.glb"
+const MODELS: Array[String] = ["res://assets/street/street.glb", "res://assets/street/house.glb"]
 ## Bilvrak som står halvvägs uppe på trottoaren: [s, sida]. Samma på alla datorer.
 const WRECKS: Array = [[47.0, 1.0], [121.0, 1.0], [214.0, -1.0], [271.0, 1.0], [342.0, 1.0], [428.0, 1.0]]
 const EL := 2.9 ## våningshöjd, samma som i facade.gdshader
@@ -12,6 +12,11 @@ const EL := 2.9 ## våningshöjd, samma som i facade.gdshader
 static var _meshes := {}
 var track: TrackPath
 var fires: Array[OmniLight3D] = []
+var _bulbs: Array[Vector3] = [] ## väggarmaturerna, starkast först
+var _bulb_lights: Array[OmniLight3D] = []
+var neon: Array[OmniLight3D] = []
+var _signs := 0
+var _tint := {} ## samma nycklar som _many: färg per del
 var _rng := RandomNumberGenerator.new()
 var _many := {} ## "namn|ruta" -> transformer
 var _rain: MultiMeshInstance3D
@@ -20,10 +25,11 @@ var _t := 0.0
 
 static func model(id: String) -> Mesh:
 	if _meshes.is_empty():
-		var root: Node = load(MODELS).instantiate()
-		for m in root.find_children("*", "MeshInstance3D", true, false):
-			_meshes[String(m.name)] = m.mesh
-		root.free()
+		for f in MODELS:
+			var root: Node = load(f).instantiate()
+			for m in root.find_children("*", "MeshInstance3D", true, false):
+				_meshes[String(m.name)] = m.mesh
+			root.free()
 	return _meshes[id]
 
 
@@ -51,16 +57,39 @@ func setup(t: TrackPath) -> void:
 	_manholes()
 	_old_blood()
 	_cables()
+	_litter()
 	_make_rain()
 
 
-func _put(id: String, xf: Transform3D) -> void:
-	var key := "%s|%d,%d" % [id, floori(xf.origin.x / 40.0), floori(xf.origin.z / 40.0)] # bitar: bara det som syns ritas
+## Sten på husen: ritas med trim.gdshader och får sin färg per del.
+const STONE: Array[String] = ["omf_sten", "omf_tegel", "omf_krona", "omf_plat", "band", "list_tand", "list_enkel", "list_konsol", "hornsten", "sockel", "butik", "port", "skorsten", "takhus"]
+## Räckvidd i meter för smått som inte syns på håll.
+const RANGE := {"lamp_wall": 110.0, "manhole": 70.0, "aircon": 110.0, "stupror": 110.0, "skrap_a": 45.0, "skrap_b": 45.0, "skrap_c": 45.0, "parabol": 70.0, "ventil": 80.0,
+	"omf_sten": 95.0, "omf_tegel": 95.0, "omf_krona": 95.0, "omf_plat": 95.0, "hornsten": 80.0, "butik": 80.0, "port": 70.0, "band": 110.0, "sockel": 55.0, "tyre": 60.0, "crate": 60.0, "cardboard": 60.0, "trashbag": 60.0}
+## Det enda på husen som kastar skugga: takfoten och det som står på taket.
+const CASTS: Array[String] = ["list_tand", "list_enkel", "list_konsol", "skorsten", "takhus", "fire_escape", "car", "barrier", "barrel_a", "barrel_b"]
+
+
+func _put(id: String, xf: Transform3D, tint := Color.WHITE) -> void:
+	var key := "%s|%d,%d" % [id, floori(xf.origin.x / 48.0), floori(xf.origin.z / 48.0)] # bitar: bara det som syns ritas
 	_many.get_or_add(key, []).append(xf)
+	if id in STONE:
+		_tint.get_or_add(key, []).append(tint)
 
 
 ## Kallas när allt är utplacerat.
 func finish() -> void:
+	const FOOT := {"car": Vector2(2.6, 5.4), "barrier": Vector2(2.5, 1.2), "barrel_b": Vector2(1.2, 1.2), "barrel_a": Vector2(1.2, 1.2), "tyre": Vector2(1.1, 1.1), "trashbag": Vector2(1.1, 1.1), "crate": Vector2(1.2, 1.2), "cardboard": Vector2(1.0, 1.0)}
+	var feet := []
+	for key in _many:
+		var kind: String = key.get_slice("|", 0)
+		if FOOT.has(kind):
+			for xf in _many[key]:
+				feet.append(Contact.under(xf.basis, xf.origin, FOOT[kind]))
+	var sh := Contact.multi(feet.size(), self)
+	for i in feet.size():
+		sh.set_instance_transform(i, feet[i])
+		sh.set_instance_custom_data(i, Color(0.85, 1.0, 0.0, 0.0))
 	for key in _many.keys():
 		if off(key.get_slice("|", 0)) or off("dress"):
 			_many.erase(key)
@@ -69,20 +98,26 @@ func finish() -> void:
 		var list: Array = _many[key]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = model(id) if id == "stupror" else Props.mesh(id, Color("ffb466") if id == "lamp_wall" else Color.BLACK)
+		var own: bool = id in STONE or id in ["stupror", "antenn", "ventil", "parabol", "skrap_a", "skrap_b", "skrap_c"]
+		mm.mesh = model(id) if own else Props.mesh(id, Color("ffb466") if id == "lamp_wall" else Color.BLACK)
+		mm.use_custom_data = id in STONE
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
+			if id in STONE:
+				mm.set_instance_custom_data(i, _tint[key][i])
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
-		if id == "stupror":
+		if id in STONE:
+			mi.material_override = Mats.trim("red_brick_03", Color.WHITE, 1.9, true) if id == "skorsten" else Mats.trim("concrete_wall_008", Color.WHITE, 1.6, true)
+		elif own:
 			mi.material_override = paint(Color("4a4f50"), 0.5)
-		if id in ["lamp_wall", "manhole", "aircon", "stupror"]:
+		if not id in CASTS:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if id in ["lamp_wall", "manhole", "aircon", "stupror"]:
-			mi.visibility_range_end = 110.0
+		mi.visibility_range_end = RANGE.get(id, 0.0)
 		add_child(mi)
 	_many.clear()
+	_tint.clear()
 
 
 func _solid(xf: Transform3D, size: Vector3) -> void:
@@ -199,11 +234,15 @@ func _old_blood() -> void:
 	mi.material_override = Workshop.blood("splats", Vector2(2, 2))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
-	for i in 10:
+	for i in 10: # någon har släpats: utdragna stänk som blir tunnare
 		var s := (i + _rng.randf()) * track.length / 10.0
-		var drag := PlaneMesh.new()
-		drag.size = Vector2(_rng.randf_range(4.0, 8.0), _rng.randf_range(0.9, 1.5))
-		_stain(drag, "brush", Vector2(1, 4), Vector2(0, i % 4), Transform3D(track.basis_at(s).rotated(Vector3.UP, PI / 2 + _rng.randf_range(-0.6, 0.6)), track.point(s, _rng.randf_range(-4.5, 4.5)) + Vector3.UP * 0.022))
+		var l := _rng.randf_range(-4.5, 4.5)
+		var turn := _rng.randf_range(-0.35, 0.35)
+		for k in 4:
+			var drag := PlaneMesh.new()
+			drag.size = Vector2(1.25 - k * 0.2, 3.4 + k * 0.5)
+			var b := track.basis_at(s).rotated(Vector3.UP, turn + _rng.randf_range(-0.06, 0.06))
+			_stain(drag, "splats", Vector2(2, 2), Vector2(_rng.randi() % 2, _rng.randi() % 2), Transform3D(b, track.point(s, l) + b.z * k * 1.5 + Vector3.UP * (0.022 + k * 0.0004)))
 
 
 func _stain(mesh: Mesh, tex: String, cells: Vector2, cell: Vector2, xf: Transform3D) -> void:
@@ -254,29 +293,88 @@ func _cable(st: SurfaceTool, a: Vector3, b: Vector3, sag: float) -> void:
 				st.add_vertex(v)
 
 
-## Fasadens prylar. mid = husets mitt vid marken, b: +Z ut från väggen, +X längs den.
-func dress(mid: Vector3, b: Basis, wid: float, hgt: float, rng: RandomNumberGenerator) -> void:
-	var cols := int(floor(wid / 3.2))
+## Skräp som blåst ihop längs kantsten och husväggar.
+func _litter() -> void:
+	if off("litter"):
+		return
+	var s := 3.0
+	while s < track.length:
+		for l in [[6.1, 0.012], [9.35, 0.0]]:
+			if _rng.randf() < 0.42:
+				var side := -1.0 if _rng.randf() < 0.5 else 1.0
+				var b := track.basis_at(s).rotated(Vector3.UP, PI * 0.5 + (PI if _rng.randf() < 0.5 else 0.0) + _rng.randf_range(-0.1, 0.1))
+				_put(["skrap_a", "skrap_b", "skrap_c"][_rng.randi() % 3], Transform3D(b, track.point(s, side * (l[0] + _rng.randf_range(-0.15, 0.1))) + Vector3.UP * l[1]))
+		s += _rng.randf_range(4.0, 8.0)
+
+
+## Husets lister, tak, skyltar och prylar. mid = husets mitt vid marken, b: +Z ut från väggen, +X längs den.
+func dress(mid: Vector3, b: Basis, wid: float, hgt: float, plan: Dictionary, rng: RandomNumberGenerator) -> void:
+	var cols: int = plan.cols
+	var rows: int = plan.rows
 	var ew := wid / cols
-	var rows := int(floor(hgt / EL))
-	var at := func(x: float, y: float, z: float) -> Transform3D: return Transform3D(b, mid + b.x * x + Vector3.UP * y + b.z * z)
-	for x in [-wid * 0.5 + 0.25, wid * 0.5 - 0.25]: # stuprör i husets kanter
-		for i in int(ceil(hgt / EL)):
-			var y := i * EL
-			if y + EL <= hgt + 0.3:
-				_put("stupror", at.call(x, y, 0.13))
+	var stone: Color = plan.wall[3]
+	var win: Vector4 = plan.style[0]
+	var at := func(x: float, y: float, z: float, k := Vector3.ONE) -> Transform3D: return Transform3D(b * Basis.from_scale(k), mid + b.x * x + Vector3.UP * y + b.z * z)
+	var kx := ew / 3.25
+	# taket
+	var crown: String = {"sten": "list_tand", "krona": "list_konsol", "tegel": "list_enkel", "plat": "list_enkel"}[plan.name]
+	for i in cols:
+		var x := (i + 0.5 - cols * 0.5) * ew
+		_put(crown, at.call(x, hgt - 0.28, 0.0, Vector3(kx * 1.002, 1, 1)), stone)
+		if plan.name in ["sten", "krona"]:
+			_put("band", at.call(x, EL + 0.02, 0.0, Vector3(kx * 1.002, 1, 1)), stone)
+		if plan.kinds[0][i] == FacadeLibrary.BLANK:
+			_put("sockel", at.call(x, 0.0, 0.0, Vector3(kx, 1, 1)), stone)
+	for i in rng.randi_range(1, 2):
+		_put("skorsten", at.call(rng.randf_range(-0.42, 0.42) * wid, hgt - 0.1, rng.randf_range(-5.0, -1.2)), Color("b5a69c"))
+	if rng.randf() < 0.55:
+		_put("takhus", at.call(rng.randf_range(-0.3, 0.3) * wid, hgt - 0.1, rng.randf_range(-6.0, -4.5)), Color("8e8f8c"))
+	for i in rng.randi_range(1, 3):
+		_put("antenn", at.call(rng.randf_range(-0.45, 0.45) * wid, hgt - 0.1, rng.randf_range(-3.0, -0.7)))
+	for i in rng.randi_range(2, 4):
+		_put("ventil", at.call(rng.randf_range(-0.45, 0.45) * wid, hgt - 0.05, rng.randf_range(-4.0, -0.8)))
+	for x in [-wid * 0.5 + 0.25, wid * 0.5 - 0.25]: # stuprör och hörnkedjor i husets kanter
+		for i in rows:
+			_put("stupror", at.call(x, i * EL, 0.13))
+			if plan.name in ["sten", "krona"]:
+				_put("hornsten", at.call(x * (1.0 - 0.12 / absf(x)), i * EL, 0.0), stone)
 	var stair := -99.0
 	if hgt > 13.0 and rng.randf() < 0.6:
 		stair = (rng.randi_range(2, cols - 2) - cols * 0.5) * ew
 		_put("fire_escape", at.call(stair, EL + 0.25, 0.72))
+	# varje fönster får sin omfattning
+	var sx := (win.z - win.x) * ew / 1.55
+	var sy := (win.w - win.y) * EL / 1.62
+	for r in range(1, rows):
+		for i in cols:
+			if plan.kinds[r][i] != FacadeLibrary.BLANK:
+				_put(plan.style[2], at.call((i + 0.5 - cols * 0.5) * ew, (r + win.y) * EL, 0.0, Vector3(sx, sy, 1)), stone)
+	var signs := 0
+	for i in cols:
+		var x := (i + 0.5 - cols * 0.5) * ew
+		match plan.kinds[0][i]:
+			FacadeLibrary.DOOR:
+				_put("port", at.call(x, 0.0, 0.0), stone)
+				_put("lamp_wall", at.call(x + 1.25, 2.1, 0.09))
+				_bulbs.push_front(mid + b.x * (x + 1.25) + Vector3.UP * 2.15 + b.z * 0.42)
+			FacadeLibrary.SHOP, FacadeLibrary.SHUTTER:
+				_put("butik", at.call(x, 0.0, 0.0, Vector3(kx * 0.99, 1, 1)), stone)
+				if rng.randf() < 0.55:
+					_shop_name(at.call(x, 2.52, 0.135), rng)
+				if rng.randf() < 0.24:
+					_awning(at.call(x, 0.0, 0.1), rng)
+				elif rng.randf() < 0.17 and signs == 0 and absf(x - stair) > 4.0:
+					signs += 1
+					_neon(at.call(x + ew * 0.5, 4.35, 0.1), rng)
 	for i in range(1, cols):
 		var x := (i - cols * 0.5) * ew
 		if absf(x - stair) > 3.6:
 			for r in range(1, rows):
-				if rng.randf() < 0.13:
+				var q := rng.randf()
+				if q < 0.1:
 					_put("aircon", at.call(x, r * EL + rng.randf_range(0.5, 1.3), 0.22))
-		if i % 3 == 1:
-			_put("lamp_wall", at.call(x, 2.25, 0.09))
+				elif q < 0.15:
+					_put("parabol", at.call(x, r * EL + rng.randf_range(0.8, 1.6), 0.02))
 	if rng.randf() < 0.5: # någon försökte ta sig in
 		var hx := rng.randf_range(-wid * 0.4, wid * 0.4)
 		var q := QuadMesh.new()
@@ -288,6 +386,81 @@ func dress(mid: Vector3, b: Basis, wid: float, hgt: float, rng: RandomNumberGene
 		var big := QuadMesh.new()
 		big.size = Vector2.ONE * rng.randf_range(1.8, 3.0)
 		_stain(big, "splats", Vector2(2, 2), Vector2(rng.randi() % 2, rng.randi() % 2), at.call(hx + rng.randf_range(-1.5, 1.5), 1.5, 0.04))
+
+
+func _letters(text: String, height: float, mat: Material, xf: Transform3D) -> void:
+	var t := TextMesh.new()
+	t.text = text
+	t.font = Brand.font()
+	t.font_size = 64
+	t.pixel_size = height / 46.0
+	t.depth = 0.02
+	t.curve_step = 3.0
+	var m := MeshInstance3D.new()
+	m.mesh = t
+	m.material_override = mat
+	m.transform = xf
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.visibility_range_end = 65.0
+	add_child(m)
+
+
+## Butikens namn i lösa bokstäver, de flesta släckta.
+func _shop_name(xf: Transform3D, rng: RandomNumberGenerator) -> void:
+	var m := StandardMaterial3D.new()
+	var c: Color = [Color("c9c2b0"), Color("7d1a14"), Color("23302b"), Color("b88a2c"), Color("1d2f4a")][rng.randi() % 5]
+	m.albedo_color = c * 0.55
+	m.roughness = 0.75
+	if rng.randf() < 0.25:
+		m.emission_enabled = true
+		m.emission = c.lightened(0.2)
+		m.emission_energy_multiplier = 0.9
+	_letters(["JÄRNHANDEL", "LIVS", "TOBAK", "FRISÖR", "CYKLAR", "PANTBANK", "KEMTVÄTT", "SKOMAKERI", "BAGERI", "URMAKARE", "RADIO TV"][rng.randi() % 11], 0.27, m, xf)
+
+
+func _awning(xf: Transform3D, rng: RandomNumberGenerator) -> void:
+	var m := MeshInstance3D.new()
+	m.mesh = model("markis")
+	var mat := paint([Color("5e1512"), Color("1f3a2e"), Color("6b5a3a"), Color("22304a")][rng.randi() % 4], 0.6)
+	mat.set_shader_parameter("stripes", 0.0)
+	m.material_override = mat
+	m.transform = xf
+	m.visibility_range_end = 100.0
+	add_child(m)
+
+
+## Lysande skylt rakt ut från väggen. Den färgar regnet och speglas i pölarna.
+func _neon(xf: Transform3D, rng: RandomNumberGenerator) -> void:
+	var names := ["BAR", "BIO", "HOTELL", "KIOSK", "GRILL", "PIZZA"]
+	var word: String = names[_signs % names.size()]
+	var c: Color = [Color("ff2a1c"), Color("ffb45c"), Color("ff3a2a"), Color("bfe0ff"), Color("ff7a2a")][_signs % 5]
+	_signs += 1
+	var box := MeshInstance3D.new()
+	box.mesh = model("skyltlada")
+	box.material_override = paint(Color("1b1d20"), 0.6)
+	box.transform = xf
+	add_child(box)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c * 0.3
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = 2.6
+	var step := 2.05 / word.length()
+	for sd in [-1.0, 1.0]:
+		for i in word.length():
+			var y := (word.length() * 0.5 - 0.5 - i) * step
+			_letters(word[i], minf(step * 0.82, 0.55), m, xf * Transform3D(Basis(Vector3.UP, sd * PI / 2), Vector3(sd * 0.11, y, 0.78)))
+	var o := OmniLight3D.new()
+	o.position = xf * Vector3(0, -0.3, 1.0)
+	o.light_color = c
+	o.light_energy = 2.4
+	o.omni_range = 7.0
+	o.light_volumetric_fog_energy = 0.7
+	o.distance_fade_enabled = true
+	o.distance_fade_begin = 34.0
+	o.distance_fade_length = 15.0
+	add_child(o)
+	neon.append(o)
 
 
 static func off(what: String) -> bool:
@@ -320,6 +493,24 @@ func apply_quality() -> void:
 	_rain.visible = int(Quality.p.rain_drops) > 0
 	for o in fires:
 		o.visible = int(Quality.p.street_lights) > 0
+	for i in neon.size():
+		neon[i].visible = i < int(Quality.p.street_lights) and not off("neon")
+	for o in _bulb_lights:
+		o.queue_free()
+	_bulb_lights.clear()
+	for i in 0 if off("bulbs") else mini(_bulbs.size(), int(Quality.p.street_lights)):
+		var o := OmniLight3D.new()
+		o.position = _bulbs[i]
+		o.light_color = Color("ffa85c")
+		o.light_energy = 2.1
+		o.omni_range = 4.5
+		o.omni_attenuation = 1.3
+		o.light_volumetric_fog_energy = 0.0
+		o.distance_fade_enabled = true
+		o.distance_fade_begin = 24.0
+		o.distance_fade_length = 15.0
+		add_child(o)
+		_bulb_lights.append(o)
 
 
 ## Speglingar: en kub per gatubit, ritad en gång. Pölarna visar husen även utan SSR.

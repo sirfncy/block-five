@@ -30,6 +30,7 @@ var _items: Array[Dictionary] = []
 var _buckets := {}
 var _mm := {}
 var _post: Mesh
+var _shade: MultiMesh ## markskuggor, samma ordning som _items
 
 
 ## Var gatlyktorna på ytterkanten står (s-läge).
@@ -75,7 +76,7 @@ func setup(t: TrackPath, fx_: Fx) -> void:
 					b = b.rotated(Vector3.UP, rng.randf() * TAU if d.has("free") else float(d.get("turn", 0.0)))
 					_buckets.get_or_add(int(ss / BUCKET), []).append(_items.size())
 					var bit: Array = parts.get_or_add(int(ss / CHUNK), [])
-					_items.append({"type": type, "pos": p, "alive": true, "k": bit.size(), "bit": int(ss / CHUNK)})
+					_items.append({"type": type, "pos": p, "alive": true, "b": b, "k": bit.size(), "bit": int(ss / CHUNK)})
 					bit.append(Transform3D(b, p))
 				s += d.every
 		var mesh := _mesh_for(type)
@@ -94,6 +95,17 @@ func setup(t: TrackPath, fx_: Fx) -> void:
 				mi.visibility_range_end = 90.0
 			add_child(mi)
 			_mm["%s%d" % [type, bit]] = mm
+	_shadows()
+
+
+func _shadows() -> void:
+	_shade = Contact.multi(_items.size(), self)
+	for i in _items.size():
+		var it := _items[i]
+		var r: float = TYPES[it.type].r
+		var size := Vector2.ONE * r * 3.4 if it.type != "staket" else Vector2(0.5, 2.4)
+		_shade.set_instance_transform(i, Contact.under(it.b, it.pos, size))
+		_shade.set_instance_custom_data(i, Color(0.4 if it.type == "staket" else 0.72, 0.0, 0.0, 0.0))
 
 
 func _mesh_for(type: String) -> Mesh:
@@ -156,6 +168,7 @@ func net_smash(k: int, v: Vector3) -> bool:
 func _break(k: int, v: Vector3) -> void:
 	var it := _items[k]
 	it.alive = false
+	_shade.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0)))
 	broken += 1
 	var mm: MultiMesh = _mm["%s%d" % [it.type, it.bit]]
 	var xf := mm.get_instance_transform(it.k)

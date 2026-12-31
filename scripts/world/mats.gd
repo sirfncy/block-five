@@ -4,6 +4,7 @@ extends RefCounted
 ## _col = färg, _nor = normalkarta, _arm = skuggning/råhet/metall.
 
 const DIR := "res://assets/materials/%s_%s.jpg"
+const GROUND := preload("res://assets/street/ground.png") ## sprickor, skarvar, vatten och fläckar
 static var _cache := {}
 
 
@@ -15,6 +16,22 @@ static func tex(name_: String, kind: String) -> Texture2D:
 static func feed(m: ShaderMaterial, prefix: String, name_: String) -> void:
 	for k in ["col", "nor", "arm"]:
 		m.set_shader_parameter("%s_%s" % [prefix, k], tex(name_, k))
+
+
+## Sten och plåt på husen. base = färg, eller per del ur MultiMesh om per_item.
+static func trim(name_: String, base := Color.WHITE, tile_m := 1.6, per_item := false, joint := 0.0) -> ShaderMaterial:
+	var key := str(["trim", name_, base, tile_m, per_item, joint])
+	if not _cache.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/trim.gdshader")
+		feed(m, "surf", name_)
+		m.set_shader_parameter("ground", GROUND)
+		m.set_shader_parameter("base", base)
+		m.set_shader_parameter("tile_m", tile_m)
+		m.set_shader_parameter("per_item", per_item)
+		m.set_shader_parameter("joint", joint)
+		_cache[key] = m
+	return _cache[key]
 
 
 ## Färdigt material som läggs på vilken form som helst utan UV-arbete.

@@ -1,7 +1,10 @@
 extends Node
-## Studiobilder på lådbilarna och alla delar till build/shots/. --what=parts|cars
+## Studiobilder till build/shots/. --what=cars|parts|props|shop|zombies|street
 
 func _ready() -> void:
+	if Quality.arg("what") == "street":
+		await _street()
+		return
 	DirAccess.make_dir_recursive_absolute("res://build/shots")
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -142,3 +145,30 @@ func shoot(n: String) -> void:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://build/shots/%s.png" % n)
+
+
+## Tomma kvarteret från fasta platser, så att före och efter går att jämföra.
+func _street() -> void:
+	DirAccess.make_dir_recursive_absolute("res://build/shots")
+	Quality.apply_viewport(get_viewport())
+	var track := TrackPath.new()
+	var w := BlockWorld.new()
+	add_child(w)
+	w.setup(track)
+	var side := Roadside.new()
+	add_child(side)
+	side.setup(track, null)
+	var cam := Camera3D.new()
+	add_child(cam)
+	for i in 30:
+		await get_tree().process_frame
+	# namn, [s, sida, höjd], [s, sida, höjd], bildvinkel
+	for v in [["gata1", [30, 0, 2.6], [50, 0, 1.6], 70], ["gata2", [62, 3.5, 1.7], [71, 10.0, 3.6], 60], ["gata3", [90, -2, 0.9], [102, -5, 0.2], 60],
+			["gata4", [140, -5, 2.4], [128, -9.8, 5.5], 70], ["gata5", [250, 2, 2.2], [232, -7, 3.6], 65], ["gata6", [168, 0, 3.0], [190, 3, 2.4], 75]]:
+		if Quality.arg("only") != "" and not v[0] in Quality.arg("only").split(","):
+			continue
+		cam.fov = v[3]
+		cam.position = track.point(v[1][0], v[1][1]) + Vector3.UP * v[1][2]
+		cam.look_at(track.point(v[2][0], v[2][1]) + Vector3.UP * v[2][2])
+		await shoot(v[0])
+	get_tree().quit()

@@ -104,6 +104,7 @@ func _room() -> void:
 	var fm := ShaderMaterial.new()
 	fm.shader = preload("res://shaders/asphalt.gdshader")
 	Mats.feed(fm, "surf", "concrete_floor_worn_001")
+	fm.set_shader_parameter("ground", Mats.GROUND)
 	fm.set_shader_parameter("tint", Color("8f877c"))
 	fm.set_shader_parameter("wetness", 0.16)
 	fm.set_shader_parameter("cracks", 0.25)

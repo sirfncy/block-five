@@ -169,6 +169,10 @@ func _process(dt: float) -> void:
 	for v in views:
 		eyes.append(v.cam.global_position)
 	zr.begin(eyes)
+	for c in cars:
+		if c.visible:
+			var cp: Vector3 = c.get_global_transform_interpolated().origin
+			zr.shade(c.global_basis, cp, Vector2(2.7, 4.6), 0.85 * clampf(1.6 - cp.y, 0.0, 1.0) * absf(c.global_basis.y.y), 1.0)
 	if not test_mode:
 		swarm.draw(dt, zr, cars)
 	front.draw(zr)

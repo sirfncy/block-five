@@ -21,6 +21,7 @@ func setup(t: TrackPath) -> void:
 	_ground()
 	_road()
 	_houses()
+	_towers()
 	_light()
 	_gantry()
 	street.finish()
@@ -61,6 +62,8 @@ func _asphalt(surface: String, tint: Color, slab := 0.0) -> ShaderMaterial:
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("slab", slab)
 	m.set_shader_parameter("rain", 1.0)
+	m.set_shader_parameter("ground", Mats.GROUND)
+	m.set_shader_parameter("walls", Vector4(TrackPath.HALF_X - TrackPath.WALL, TrackPath.HALF_Z - TrackPath.WALL, TrackPath.HALF_X + TrackPath.WALL, TrackPath.HALF_Z + TrackPath.WALL))
 	return m
 
 
@@ -91,6 +94,40 @@ func ribbon(a: float, b: float, y: float, from := 0.0, to := -1.0, step := 1.0) 
 	return st.commit()
 
 
+## Kantsten med rundad framkant och riktiga skarvar.
+func _kerb(l: float, side: float) -> ArrayMesh:
+	const PROF: Array = [[-0.13, 0.0], [-0.125, 0.045], [-0.1, 0.06], [0.1, 0.066], [0.17, 0.0]]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := int(ceil(track.length / 1.0))
+	for k in PROF.size() - 1:
+		var a: Array = PROF[k]
+		var b: Array = PROF[k + 1]
+		var nn := Vector2(a[1] - b[1], b[0] - a[0]).normalized()
+		for i in n:
+			var q := []
+			for s in [track.length * i / n, track.length * (i + 1) / n]:
+				for p in [a, b]:
+					q.append(track.point(s, l + side * p[0]) + Vector3.UP * p[1])
+			for j in ([0, 2, 1, 1, 2, 3] if side > 0.0 else [0, 1, 2, 1, 3, 2]):
+				var s2: float = track.length * (i + j / 2) / n
+				var o2 := track.point(s2, 1.0) - track.point(s2)
+				st.set_normal((o2 * nn.x * side + Vector3.UP * nn.y).normalized())
+				st.set_uv(Vector2(s2, 0.0))
+				st.add_vertex(q[j])
+	return st.commit()
+
+
+func _paint(c: Color, wear: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/road_paint.gdshader")
+	m.set_shader_parameter("ground", Mats.GROUND)
+	m.set_shader_parameter("surf_arm", Mats.tex("asphalt_pit_lane", "arm"))
+	m.set_shader_parameter("color", c)
+	m.set_shader_parameter("wear", wear)
+	return m
+
+
 func _flat(c: Color, alpha := 1.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(c, alpha)
@@ -104,10 +141,15 @@ func _flat(c: Color, alpha := 1.0) -> StandardMaterial3D:
 ## Vägmålning: sliten, så att asfalten syns igenom.
 func _road() -> void:
 	var w := TrackPath.ROAD_HALF
-	_mesh(ribbon(-w, w, 0.004), _asphalt("asphalt_pit_lane", Color("d3d6da")), Vector3.ZERO)
+	var road := _asphalt("asphalt_pit_lane", Color("d3d6da"))
+	road.set_shader_parameter("lanes", 1.0)
+	_mesh(ribbon(-w, w, 0.004), road, Vector3.ZERO)
 	for side in [-1.0, 1.0]: # kantsten, bara utseende så att hjulen inte fastnar
-		_mesh(ribbon(side * w - 0.14, side * w + 0.14, 0.035), Mats.solid("concrete_wall_008", Color("9a9da0"), 1.4), Vector3.ZERO)
-	var paint := _flat(Color("a9adb1"), 0.7)
+		_mesh(_kerb(side * w, side), Mats.trim("concrete_wall_008", Color("a8a8a4"), 1.1, false, 1.0), Vector3.ZERO)
+	var paint := _paint(Color("b9b8b0"), 0.5)
+	var edge := _paint(Color("a8842c"), 0.9)
+	for side in [-1.0, 1.0]:
+		_mesh(ribbon(side * (w - 0.42) - 0.05, side * (w - 0.42) + 0.05, 0.011), edge, Vector3.ZERO)
 	var s := 4.0
 	while s < track.length - 6.0: # streckad mittlinje
 		_mesh(ribbon(-0.08, 0.08, 0.012, s, s + 3.0), paint, Vector3.ZERO)
@@ -116,7 +158,7 @@ func _road() -> void:
 		for j in 2:
 			var l := -w + i * (w * 2.0 / 13.0)
 			var col := Brand.CHALK if (i + j) % 2 == 0 else Brand.ASPHALT
-			_mesh(ribbon(l, l + w * 2.0 / 13.0, 0.014, j * 0.8, (j + 1) * 0.8), _flat(col), Vector3.ZERO)
+			_mesh(ribbon(l, l + w * 2.0 / 13.0, 0.014, j * 0.8, (j + 1) * 0.8), _paint(col, 0.2), Vector3.ZERO)
 	# övergångsställen vid hörnen
 	for c in [TrackPath.HALF_X - TrackPath.RADIUS - 5.0]:
 		for i in 9:
@@ -150,6 +192,32 @@ func _houses() -> void:
 	_row("vast_ute", Vector3(-ox, 0, oz), Vector3(0, 0, -1), oz * 2, Vector3(1, 0, 0), depth)
 
 
+## Högre hus i kvarteren bakom, halvt försvunna i diset.
+func _towers() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for i in 11:
+		var a := TAU * (i + rng.randf_range(-0.3, 0.3)) / 11.0
+		var p := Vector3(cos(a) * (TrackPath.HALF_X + rng.randf_range(48, 85)), 0, sin(a) * (TrackPath.HALF_Z + rng.randf_range(48, 80)))
+		var size := Vector3(rng.randf_range(16, 26), 2.9 * rng.randi_range(8, 16) + 0.7, rng.randf_range(14, 20))
+		var plan := FacadeLibrary.plan(rng.randi(), Vector2(size.x, size.y))
+		var body := _mesh(CarVisual.box(size.x, size.y, size.z), Mats.trim(plan.wall[0], plan.wall[2].darkened(0.3), plan.wall[1]), p + Vector3.UP * size.y * 0.5)
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for k in 4:
+			var wide := size.x if k % 2 == 0 else size.z
+			var n := Vector3(0, 0, 1).rotated(Vector3.UP, k * PI / 2)
+			if n.dot(p) > 0.0:
+				continue # baksidan syns aldrig
+			var q := QuadMesh.new()
+			q.size = Vector2(wide, size.y)
+			var pl := FacadeLibrary.plan(rng.randi(), q.size)
+			pl.wall = plan.wall
+			pl.style = plan.style
+			var f := _mesh(q, FacadeLibrary.material("", q.size, pl), p + n * ((size.z if k % 2 == 0 else size.x) * 0.5 + 0.03) + Vector3.UP * size.y * 0.5)
+			f.basis = Basis.looking_at(-n, Vector3.UP)
+			f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 ## En rad hus. Varje hus = en fotoplats (slot) som kan få en egen textur.
 func _row(name_: String, start: Vector3, along: Vector3, total: float, normal: Vector3, depth: float) -> void:
 	var n := maxi(2, roundi(total / 26.0))
@@ -163,41 +231,42 @@ func _row(name_: String, start: Vector3, along: Vector3, total: float, normal: V
 		var mid := start + along * (wid * (i + 0.5))
 		var q := QuadMesh.new()
 		q.size = Vector2(wid, hgt)
-		var f := _mesh(q, FacadeLibrary.material(slot, Vector2(wid, hgt), rng.randi()), mid + normal * 0.02 + Vector3(0, hgt * 0.5, 0))
+		var plan := FacadeLibrary.plan(rng.randi(), Vector2(wid, hgt))
+		var f := _mesh(q, FacadeLibrary.material(slot, Vector2(wid, hgt), plan), mid + normal * 0.02 + Vector3(0, hgt * 0.5, 0))
 		f.basis = Basis.looking_at(-normal, Vector3.UP)
 		f.name = slot
 		# kropp bakom fasaden: tak och gavlar
 		if not FacadeLibrary.used.has(slot):
-			street.dress(mid, f.basis, wid, hgt, rng)
-		var body := _mesh(CarVisual.box(wid, hgt - 0.05, depth), Mats.solid("concrete_wall_008", Color("5c5e60"), 3.0), mid - normal * (depth * 0.5) + Vector3(0, hgt * 0.5, 0))
+			street.dress(mid, f.basis, wid, hgt, plan, rng)
+		var body := _mesh(CarVisual.box(wid, hgt - 0.05, depth), Mats.trim(plan.wall[0], plan.wall[2].darkened(0.25), plan.wall[1]), mid - normal * (depth * 0.5) + Vector3(0, hgt * 0.5, 0))
 		body.basis = f.basis
-		var cornice := _mesh(CarVisual.box(wid, 0.35, 0.5), Mats.solid("concrete_wall_008", Color("6f7174"), 1.6), mid + normal * 0.1 + Vector3(0, hgt, 0))
-		cornice.basis = f.basis
 		if rng.randf() < 0.45:
-			_graffiti(mid + normal * 0.06 + along * rng.randf_range(-wid * 0.3, wid * 0.3) + Vector3(0, 1.7, 0), f.basis, rng)
+			_graffiti(mid + normal * 0.14 + along * rng.randf_range(-wid * 0.3, wid * 0.3) + Vector3(0, 1.7, 0), f.basis, rng)
 
 
+## Sprejat på väggen: en rad ur graffiti.png.
 func _graffiti(pos: Vector3, b: Basis, rng: RandomNumberGenerator) -> void:
-	var l := Label3D.new()
-	l.text = ["BLOCK FIVE", "5", "5 LAPS", "KÖR ELLER DÖ", "INGEN BROMS", "NOTHING SURVIVES", "BLOCK 5 ↺"][rng.randi() % 7]
-	l.font = Brand.font()
-	l.font_size = 190
-	l.pixel_size = 0.0085
-	l.outline_size = 0
-	l.modulate = Color(Brand.SPRAY[rng.randi() % 5], 0.8)
-	l.shaded = true
-	l.double_sided = false
-	l.position = pos
-	l.basis = b.rotated(b.z, rng.randf_range(-0.09, 0.09))
-	add_child(l)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/graffiti.gdshader")
+	m.set_shader_parameter("tags", preload("res://assets/street/graffiti.png"))
+	m.set_shader_parameter("ground", Mats.GROUND)
+	m.set_shader_parameter("row", float(rng.randi() % 8))
+	m.set_shader_parameter("seed", rng.randf())
+	m.set_shader_parameter("color", [Color("d8d4c8"), Color("b31a12"), Color("e8e4d8"), Color("cfc43a"), Color("c2531a"), Color("2f5f9e")][rng.randi() % 6])
+	var q := QuadMesh.new()
+	q.size = Vector2(8.0, 1.333) * rng.randf_range(0.9, 1.35)
+	var g := _mesh(q, m, pos)
+	g.basis = b.rotated(b.z, rng.randf_range(-0.05, 0.05))
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _light() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
-	var sm := PanoramaSkyMaterial.new()
-	sm.panorama = preload("res://assets/sky/festival_island_dusk_2k.hdr")
+	var sm := ShaderMaterial.new()
+	sm.shader = preload("res://shaders/sky.gdshader")
+	sm.set_shader_parameter("pano", preload("res://assets/sky/festival_island_dusk_2k.hdr"))
 	sky.sky_material = sm
 	sky.radiance_size = Sky.RADIANCE_SIZE_256
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
@@ -241,6 +310,7 @@ func _light() -> void:
 	sun.light_energy = 0.42
 	sun.light_angular_distance = 2.0
 	sun.light_volumetric_fog_energy = 0.3
+	sun.shadow_blur = 2.5
 	add_child(sun)
 
 
@@ -254,6 +324,7 @@ func _apply_quality() -> void:
 	env.volumetric_fog_enabled = Quality.p.volumetric_fog
 	RenderingServer.environment_set_volumetric_fog_volume_size(48, 48)
 	sun.shadow_enabled = Quality.p.shadows
+	sun.light_angular_distance = 2.0 if int(Quality.p.shadow_quality) > 1 else 0.0 # mjuka skuggor med få prov ger ett prickmönster
 	sun.directional_shadow_max_distance = Quality.p.shadow_distance
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if int(Quality.p.shadow_quality) == 0 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	for l in _lamps:

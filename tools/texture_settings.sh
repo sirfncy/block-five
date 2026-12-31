@@ -9,7 +9,7 @@ for f in $(grep -l "^valid=false" assets/props/*.import assets/blood/*.import 2>
   sed -i '' '/^valid=false$/d' "$f"
   rm -f ".godot/imported/$(basename "$i")"-*
 done
-for f in assets/props/*.jpg.import assets/blood/*.png.import; do
+for f in assets/props/*.jpg.import assets/blood/*.png.import assets/street/*.png.import; do
   sed -i '' -e 's|^compress/mode=.*|compress/mode=2|' -e 's|^mipmaps/generate=.*|mipmaps/generate=true|' -e 's|^detect_3d/compress_to=.*|detect_3d/compress_to=0|' "$f"
   case "$f" in *_nor.jpg.import) sed -i '' 's|^compress/normal_map=.*|compress/normal_map=1|' "$f";; esac
 done
@@ -18,6 +18,6 @@ sed -i '' -e 's|^compress/mode=.*|compress/mode=1|' -e 's|^compress/lossy_qualit
 # linsens blod och glas ligger tätt på skärmen: helt utan förluster
 sed -i '' -e 's|^compress/mode=.*|compress/mode=0|' assets/blood/lens.png.import assets/blood/lens_time.png.import assets/blood/glass.png.import
 # lutningarna tål inte den enklare blockkomprimeringen
-for f in splats drips brush hand blood_tile; do sed -i '' -e 's|^compress/high_quality=.*|compress/high_quality=true|' "assets/blood/$f.png.import"; done
+for f in blood/splats blood/drips blood/brush blood/hand blood/blood_tile street/ground; do sed -i '' -e 's|^compress/high_quality=.*|compress/high_quality=true|' "assets/$f.png.import"; done
 rm -f .godot/b5_stamp
 . tools/_godot.sh
