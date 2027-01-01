@@ -235,7 +235,7 @@ func status_text(c: Car) -> String:
 		return "LEFT: " + "  ·  ".join(left) if left else "ALL TESTED – BACK TO THE GARAGE"
 	if c.done():
 		return "FINISHED  %s" % clock(c.finish_time)
-	return "LAP %d OF 5   %s" % [c.lap(), clock(maxf(time, 0.0))]
+	return clock(maxf(time, 0.0)) # varvet visas av 5:an i hörnet
 
 
 static func nth(n: int) -> String:
