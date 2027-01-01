@@ -51,11 +51,21 @@ var _net_delay := 0.0
 
 var _spin := {}
 var _headlight: SpotLight3D
+var views := 1 ## rutor på skärmen, sätts av loppet
+var _beam: SpotLight3D ## lyser bara på vägen: där stryker strålkastaren för flackt för att synas
 var _spray: Mist
+var _sparks: Mist
+var _smoke: Mist
+var _tail_light: OmniLight3D
+var _fire := 0.0 ## lågorna ur avgasrören
+var _was_gas := 0.0
+var _v_was := Vector3.ZERO
+var _acc := Vector3.ZERO ## utjämnad acceleration i bilens riktningar, g
 var _bump_cd := 0.0
 var _flip_t := 0.0
 var _latch_t := 0.0
 var _lat_g := 0.0
+var _drags := false ## kedjorna på taggsvansen släpar i marken
 var top_seen := 0.0
 var _shapes: Array[CollisionShape3D] = []
 
@@ -89,7 +99,7 @@ func setup(slot_: PlayerSlot, build_: Build, fx_: Fx, track_: TrackPath) -> void
 		_spin[i] = 0.0
 	_headlight = SpotLight3D.new()
 	_headlight.position = Vector3(0, 0.75, -1.6)
-	_headlight.rotation_degrees = Vector3(-5, 0, 0)
+	_headlight.rotation_degrees = Vector3(-7.5, 0, 0)
 	_headlight.spot_range = 48.0
 	_headlight.spot_attenuation = 0.65 # jämnare: bränner inte ut bilen framför
 	_headlight.light_specular = 0.45
@@ -103,32 +113,108 @@ func setup(slot_: PlayerSlot, build_: Build, fx_: Fx, track_: TrackPath) -> void
 		m.layers = own
 		m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	_headlight.shadow_caster_mask = 0xFFFFF & ~own
-	Quality.changed.connect(_looks)
-	Quality.trimmed.connect(_looks)
-	_looks()
+	_beam = SpotLight3D.new()
+	_beam.position = Vector3(0, 3.2, -1.0) # högt upp: bara vägen ser det
+	_beam.rotation_degrees = Vector3(-17, 0, 0)
+	_beam.spot_range = 42.0
+	_beam.spot_attenuation = 0.8
+	_beam.spot_angle = 27.0
+	_beam.spot_angle_attenuation = 1.6
+	_beam.light_color = Color("ffe9bd")
+	_beam.light_specular = 0.25
+	_beam.light_volumetric_fog_energy = 0.0
+	_beam.light_cull_mask = BlockWorld.ROAD_LAYER
+	add_child(_beam)
+	_tail_light = OmniLight3D.new()
+	_tail_light.light_specular = 0.06
+	_tail_light.position = Vector3(0, 0.45, 1.75)
+	_tail_light.omni_range = 5.5
+	_tail_light.omni_attenuation = 1.3
+	_tail_light.light_color = Color(1.0, 0.06, 0.03)
+	add_child(_tail_light)
+	Quality.changed.connect(looks)
+	Quality.trimmed.connect(looks)
+	looks()
 	add_child(_headlight)
 	_refresh()
 
 
-func _looks() -> void:
+func looks() -> void:
 	_headlight.shadow_enabled = Quality.p.headlight_shadows
-	_headlight.light_volumetric_fog_energy = 2.2 if Quality.p.headlight_shadows else 1.0
+	_headlight.light_volumetric_fog_energy = 1.8 if Quality.p.headlight_shadows else 1.0
 	if Quality.p.mist and _spray == null:
 		_spray = Mist.wheels()
 		_spray.position = Vector3(0, 0.12, 1.1)
 		add_child(_spray)
+		_sparks = Mist.sparks()
+		_sparks.position = Vector3(0, 0.03, 1.3)
+		add_child(_sparks)
+		_smoke = Mist.overheat()
+		_smoke.position = Vector3(0, 0.75, 0.75)
+		add_child(_smoke)
+	_tail_light.visible = Quality.p.street_lights >= 16
+	# kostar 3 FPS med fyra vyer på en Mac: där får den vanliga strålkastaren räcka
+	_beam.visible = Quality.p.street_lights >= 16 or views < 2
 	if _spray:
+		for m in [_sparks, _smoke]:
+			m.visible = Quality.p.mist
+			m.emitting = Quality.p.mist
 		_spray.visible = Quality.p.mist
 		_spray.emitting = Quality.p.mist
 
 
 ## Vattenröken följer farten, och bara när bilen har marken under sig.
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	_alive(dt)
 	if _spray and _spray.visible:
 		_spray.amount_ratio = 0.0 if global_position.y > 1.2 else clampf((linear_velocity.length() - 3.0) / 16.0, 0.0, 1.0)
 
 
+## Föraren, bakljusen, lågorna, gnistorna och röken. Fungerar även för bilar från andra datorer,
+## som bara berättar hur de rör sig.
+func _alive(dt: float) -> void:
+	if dt <= 0.0:
+		return
+	var v := linear_velocity
+	var a := global_basis.inverse() * ((v - _v_was) / dt / RigStats.G).limit_length(3.0)
+	_v_was = v
+	_acc = _acc.lerp(a, 1.0 - exp(-dt * 6.0))
+	var gas := slot.gas if controls_on and not puppet else clampf(-_acc.z * 3.0, 0.0, 1.0)
+	var braking := slot.brake > 0.05 or slot.handbrake if controls_on and not puppet else _acc.z > 0.25
+	if out:
+		gas = 0.0
+		braking = false
+	visual.look = Vector3.ZERO
+	if out or latched > 0 or caught > 0.15: # något har tag i bilen: titta dit
+		visual.look = Vector3(0.6 * sin(Time.get_ticks_msec() * 0.002), 0.3, -3.0 if latched > 0 and caught < 0.15 else 4.0)
+	visual.drive(steer, _acc.x, _acc.z, dt)
+	# släpper man gasen i fart smäller det i avgasröret
+	if _was_gas > 0.6 and gas < 0.3 and absf(speed) > 7.0 and visual.pipes > 0 and _fire < 0.3:
+		_fire = 1.0
+		Sfx.play("backfire", 0.3 if visual.pipes > 2 else 0.2, 1.0 if visual.pipes > 4 else 1.3)
+	_was_gas = gas if absf(gas - _was_gas) > 0.05 else _was_gas
+	var idle := 0.0
+	if visual.pipes > 2: # de stora motorerna eldar hela tiden på full gas
+		idle = gas * (0.2 if visual.pipes > 4 else 0.1) * (0.6 + 0.8 * randf())
+	_fire = maxf(_fire - dt * 5.0, idle)
+	var glow := 0.0 if out else (1.0 if braking else 0.34)
+	visual.lights(glow, _fire)
+	_tail_light.light_energy = 0.35 * glow + 1.5 * (1.0 if braking else 0.0) * glow + 3.0 * _fire
+	_tail_light.light_color = Color(1.0, 0.06, 0.03).lerp(Color(1.0, 0.45, 0.12), clampf(_fire * 1.6, 0.0, 1.0))
+	if _sparks and _sparks.visible:
+		var n := grounded if not puppet else 4
+		var scrape := 0.0
+		if n > 0 and global_position.y < 1.2:
+			if stats.wheels.size() < build.wheel_count():
+				scrape = 1.0
+			elif _drags:
+				scrape = 0.16
+		_sparks.amount_ratio = scrape * clampf((absf(speed) - 4.0) / 12.0, 0.0, 1.0)
+		_smoke.amount_ratio = clampf(1.0 - radiator / 50.0, 0.0, 1.0)
+
+
 func _refresh() -> void:
+	_drags = alive.any(func(i): return build.all_parts()[i].id == "rear_spikes")
 	stats = RigStats.of(build, alive)
 	mass = stats.mass
 	center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM
@@ -146,7 +232,8 @@ func _refresh() -> void:
 		_shape(Parts.center(a[i].id, a[i].at) + Vector3(0, 0.06, 0), e)
 	_shape(Vector3(0, 0.8, 0.12), Vector3(0.4, 0.75, 0.4))
 	var lamps := lamp_count()
-	_headlight.light_energy = 0.0 if lamps == 0 else 1.8 + 0.9 * lamps
+	_headlight.light_energy = 0.0 if lamps == 0 else (2.2 + 1.2 * lamps) * (0.25 if out else 1.0)
+	_beam.light_energy = 80.0 * lamps * (0.15 if out else 1.0)
 
 
 func _shape(pos: Vector3, size: Vector3) -> void:
@@ -162,6 +249,11 @@ func _shape(pos: Vector3, size: Vector3) -> void:
 ## 0..1: hur svårt det är att dra ut föraren ur det som är kvar av bilen.
 func guard() -> float:
 	return stats.guard if stats else 0.0
+
+
+## Den bakdel som hörs, så länge den sitter kvar.
+func motor() -> String:
+	return build.mods.get("rear", "") if visual.pipes > 2 and alive.any(func(i): return Parts.DEFS[build.all_parts()[i].id].kind == "rear") else ""
 
 
 func lamp_count() -> int:
@@ -513,7 +605,6 @@ func crush() -> void:
 	angular_damp = 0.4
 	apply_central_impulse(Vector3(0, 4.6, 0) * mass)
 	apply_torque_impulse(global_basis.z * side * inertia.z * 5.5 + global_basis.x * inertia.x * 0.8)
-	_headlight.light_energy *= 0.25
 	blood_amount = 1.0
 	visual.blood(1.0)
 	fx.glass(global_position + Vector3.UP * 0.8, linear_velocity, 40)
@@ -524,6 +615,7 @@ func crush() -> void:
 	for i in loose.slice(0, 0 if puppet else 3):
 		if alive.has(i):
 			_detach(i)
+	_refresh() # lyktorna tynar
 	Sfx.play("crush", 1.4, 0.9)
 	Sfx.play("glass", 1.0, 0.7)
 	Sfx.play("zombie_attack", 1.0, 0.7)

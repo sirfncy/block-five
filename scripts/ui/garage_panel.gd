@@ -41,6 +41,12 @@ var _hover := false
 var _row := 0
 var _free := false ## rutnätet öppet
 var _traits := {}
+var _before := {} ## egenskaperna hos delen man just bytte bort
+var _shown := {} ## staplarna på väg mot _traits
+var _fly: Array = [] ## delar på väg in: [nod, plats, riktning]
+var _fly_t := 1.0
+var _gaze_t := 0.0
+var _hit: Mist
 var _cam_at := [1.2, 6.5, 2.0, Vector3.ZERO]
 
 
@@ -74,6 +80,15 @@ func setup(s: PlayerSlot) -> void:
 	lm.albedo_color = Color(0.9, 0.92, 0.95, 0.2)
 	_grid.material_override = lm
 	_rig.add_child(_grid)
+	_hit = Mist.sparks()
+	_hit.one_shot = true
+	_hit.emitting = false
+	_hit.explosiveness = 0.95
+	_hit.amount_ratio = 1.0
+	var pm: ParticleProcessMaterial = _hit.process_material
+	pm.direction = Vector3.UP
+	pm.spread = 80.0
+	_rig.add_child(_hit)
 	_hud = Control.new()
 	_hud.material = Brand.ink(0.55)
 	_hud.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -86,7 +101,36 @@ func setup(s: PlayerSlot) -> void:
 func _rebuild() -> void:
 	_stage.show_car(slot.build, slot.color(), 0.0)
 	_refresh_ghost()
+	_fly.clear()
+	_compare()
+
+
+func _compare() -> void:
 	_traits = RigStats.character(slot.build, pick())
+	_before = {}
+
+
+## Den nya delen kommer farande och slår i med gnistor.
+func _fly_in() -> void:
+	var kind: String = {"tire": "wheel", "seat": "core"}.get(pick(), pick())
+	var parts := slot.build.all_parts()
+	for i in mini(parts.size(), slot.build.fixed + 1):
+		if Parts.DEFS[parts[i].id].kind != kind:
+			continue
+		var n: Node3D = _vis.nodes[i]
+		var way: Vector3 = {"tire": Vector3(signf(n.position.x) * 1.1, 0.1, 0), "front": Vector3(0, 0.25, -1.3), "seat": Vector3(0, 1.1, 0), "rear": Vector3(0, 0.25, 1.3)}[pick()]
+		_fly.append([n, n.position, way])
+		n.position += way
+	_fly_t = 0.0
+
+
+func _land() -> void:
+	Sfx.play("metal", 0.5, 1.2)
+	var at := Vector3.ZERO
+	for f in _fly:
+		at += f[1] / _fly.size()
+	_hit.position = Vector3(0, 0.1, 0) + at * 0.85
+	_hit.restart()
 
 
 ## Vilket av de fyra valen är markerat?
@@ -96,9 +140,13 @@ func pick() -> String:
 
 func _swap(step: int) -> void:
 	var l: Array = Parts.SLOTS[pick()]
+	var old := _traits
 	slot.build.choose(pick(), l[posmod(l.find(slot.build.mods[pick()]) + step, l.size())])
-	Sfx.play("metal", 0.45, 1.25)
+	Sfx.play("click", 0.4, 1.1)
 	_rebuild()
+	_before = old
+	_fly_in()
+	_gaze_t = 1.8
 
 
 func id() -> String:
@@ -149,7 +197,7 @@ func act(a: String) -> void:
 			"up", "high", "down", "low":
 				_row = posmod(_row + (-1 if a in ["up", "high"] else 1), Parts.SLOTS.size())
 				Sfx.play("click", 0.4, 1.3)
-				_traits = RigStats.character(slot.build, pick())
+				_compare()
 			"left", "prev": _swap(-1)
 			"right", "next", "ok": _swap(1)
 		return
@@ -248,7 +296,7 @@ func _gui_input(e: InputEvent) -> void:
 				MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT:
 					if on and row != _row:
 						_row = row
-						_traits = RigStats.character(slot.build, pick())
+						_compare()
 						Sfx.play("click", 0.4, 1.3)
 					elif on:
 						act("right" if e.button_index == MOUSE_BUTTON_LEFT else "left")
@@ -281,6 +329,20 @@ func _gui_input(e: InputEvent) -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	_msg_t -= dt
+	_gaze_t -= dt
+	_stage.gaze = {"tire": Vector3(1.2, 0.2, -0.6), "front": Vector3(0, 0.3, -1.9), "seat": Vector3(0.3, 0.2, -0.4), "rear": Vector3(0.7, 0.3, 1.6)}[pick()] if _gaze_t > 0.0 else Vector3.ZERO
+	_stage.steer = 0.75 if not _free and pick() == "tire" else 0.25
+	if _fly_t < 1.0:
+		_fly_t = minf(1.0, _fly_t + dt / 0.24)
+		for f in _fly:
+			f[0].position = f[1] + f[2] * (1.0 - _fly_t * _fly_t)
+		if _fly_t >= 1.0 and not _fly.is_empty():
+			_land()
+	elif _fly_t < 3.0: # hela bilen gungar till
+		_fly_t += dt * 4.0
+		_vis.rotation.x = sin((_fly_t - 1.0) * 9.0) * 0.018 * maxf(0.0, 1.0 - (_fly_t - 1.0) * 0.5)
+	for t in _traits:
+		_shown[t] = lerpf(_shown.get(t, 0.0), _traits[t], 1.0 - exp(-dt * 11.0))
 	# i rutnätet är framåt alltid uppåt på skärmen, annars visar kameran det valda från rätt håll
 	var wide := size.x > size.y * 1.1
 	var to: Array = [0.62 + sin(_t * 0.35) * (0.1 if _hover else 0.28), 5.9 if wide else 7.6, 3.3, Vector3(0, 0.15, 0)]
@@ -325,6 +387,10 @@ func _draw_picks(u: float) -> void:
 		_hud.draw_string(Brand.font(), at, Parts.SLOT_NAMES[k], HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * u), Color(ink, 0.75))
 		var name_: String = Parts.DEFS[slot.build.mods[k]].name.to_upper()
 		_hud.draw_string(Brand.font(), at + Vector2(0, 24 * u), ("◀ %s ▶" % name_) if on else name_, HORIZONTAL_ALIGNMENT_LEFT, -1, int(25 * u), ink)
+		if on: # vilken i ordningen
+			var n: int = Parts.SLOTS[k].size()
+			for j in n:
+				_hud.draw_rect(Rect2(at.x + (48 + j * 11) * u, at.y - 9 * u, 8 * u, 8 * u), Color(ink, 0.9 if Parts.SLOTS[k][j] == slot.build.mods[k] else 0.28))
 		i += 1
 	var y := (TOP + 4 * ROW + 18) * u
 	_tx(Vector2(20, y), Parts.DEFS[slot.build.mods[pick()]].hint, 17 * u, Brand.CHALK)
@@ -334,13 +400,15 @@ func _draw_picks(u: float) -> void:
 	_hud.draw_rect(Rect2(10, y + 10 * u, 284 * u, (_traits.size() * 23 + 10) * u), Color(0.02, 0.015, 0.015, 0.72))
 	for k in _traits:
 		y += 23 * u
-		var v: float = _traits[k]
+		var v: float = _shown.get(k, _traits[k])
 		_tx(Vector2(20, y + 6 * u), k, 16 * u, Brand.CHALK)
 		_hud.draw_rect(Rect2(x, y - 1 * u, w, 2 * u), Color(0.3, 0.28, 0.29))
 		var l := absf(v) * w * 0.5
 		if l > 1.5 * u:
 			_hud.draw_rect(Rect2(x + w * 0.5 - (l if v < 0.0 else 0.0), y - 5 * u, l, 10 * u), Brand.SPRAY[3] if v > 0.0 else Brand.DANGER)
 		_hud.draw_rect(Rect2(x + w * 0.5 - u, y - 8 * u, 2 * u, 16 * u), Brand.CHALK)
+		if _before.has(k) and absf(_before[k] - _traits[k]) > 0.04: # där den förra delen låg
+			_hud.draw_rect(Rect2(x + w * 0.5 * (1.0 + _before[k]) - 1.5 * u, y - 7 * u, 3 * u, 14 * u), Brand.SPRAY[1])
 
 
 func _draw_hud() -> void:

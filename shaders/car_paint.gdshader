@@ -14,6 +14,10 @@ uniform sampler2D iron_nor : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D iron_arm : filter_linear_mipmap_anisotropic;
 uniform sampler2D blood_tile : filter_linear_mipmap_anisotropic, repeat_enable;
 instance uniform vec4 part_offset = vec4(0.0); // delens plats på bilen
+instance uniform vec4 pose = vec4(0.0); // föraren: x = lutning i sidled, y = rattens vinkel (bara armarna), z = framåt
+// samma mått som i tools/build_driver.py
+const vec3 WHEEL = vec3(0.0, 0.06, -0.37);
+const vec3 AXIS = vec3(0.0, 0.42288, 0.90618);
 
 varying vec3 p;
 varying vec3 ln;
@@ -60,6 +64,14 @@ void vertex() {
 	p = VERTEX + part_offset.xyz;
 	ln = NORMAL;
 	kind = floor(COLOR.r * 16.0);
+	if (pose.y != 0.0) { // armarna följer ratten: fullt vid händerna, inte alls vid axeln
+		float a = pose.y * smoothstep(0.0, 0.25, -VERTEX.z);
+		vec3 q = VERTEX - WHEEL;
+		VERTEX = WHEEL + q * cos(a) + cross(AXIS, q) * sin(a) + AXIS * dot(AXIS, q) * (1.0 - cos(a));
+		NORMAL = NORMAL * cos(a) + cross(AXIS, NORMAL) * sin(a) + AXIS * dot(AXIS, NORMAL) * (1.0 - cos(a));
+	}
+	float up = max(VERTEX.y + 0.1, 0.0);
+	VERTEX.xz += pose.xz * up * up;
 }
 void fragment() {
 	int k = int(kind + 0.5);

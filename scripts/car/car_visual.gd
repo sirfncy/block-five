@@ -4,12 +4,26 @@ extends Node3D
 ## De görs av tools/build_karts.py och tools/build_mods.py. Allt ritas med ett enda material.
 
 const MODELS: Array[String] = ["res://assets/karts/karts.glb", "res://assets/karts/mods_seat.glb",
-	"res://assets/karts/mods_rear.glb", "res://assets/karts/mods_wheel.glb"]
+	"res://assets/karts/mods_rear.glb", "res://assets/karts/mods_wheel.glb", "res://assets/karts/driver.glb"]
+## Huvudets fäste i föraren, samma som i tools/build_driver.py
+const NECK := Vector3(0, 0.33, 0.075)
+## Bakljusens och avgasrörens plats, räknat från delens origo. Rör: [plats, riktning]
+const TAILS := {"rear_bare": [Vector3(0.4, -0.02, 0.07)], "rear_twin": [Vector3(0, -0.1, 0.22)], "rear_v8": [Vector3(0.36, -0.14, 0.37)],
+	"rear_wing": [Vector3(0.2, -0.34, 0.155)], "rear_spikes": [Vector3(0.24, 0.02, 0.1)], "core": [Vector3(0.43, -0.04, 0.87)]}
 static var _meshes := {}
 
 var mat: ShaderMaterial
 var nodes: Array[Node3D] = [] ## samma index som build.all_parts()
 var driver: Node3D
+var head: Node3D
+var look := Vector3.ZERO ## dit huvudet ska titta, i bilens rymd. ZERO = framåt
+var pipes := 0 ## antal avgasrör
+var _body: Array[MeshInstance3D] = []
+var _pose := Vector4.ZERO
+var _turn := Vector3.ZERO
+var _tail: ShaderMaterial
+var _flame: ShaderMaterial
+var _flames: Array[MeshInstance3D] = []
 var wheel_nodes := {} ## index -> snurrande nod
 
 
@@ -28,6 +42,12 @@ func setup(build: Build, color: Color, progress := 1.0) -> void:
 		c.free()
 	nodes.clear()
 	wheel_nodes.clear()
+	_flames.clear()
+	pipes = 0
+	_tail = ShaderMaterial.new()
+	_tail.shader = preload("res://shaders/tail_glow.gdshader")
+	_flame = ShaderMaterial.new()
+	_flame.shader = preload("res://shaders/exhaust_flame.gdshader")
 	mat = paint_material(color)
 	mat.set_shader_parameter("progress", progress)
 	for q in build.all_parts():
@@ -115,14 +135,93 @@ func _shape(n: Node3D, id: String, at: Vector3i) -> void:
 			n.add_child(glass)
 		_:
 			_add(n, id, o)
+			_trim(n, id)
 
 
 func _driver() -> void:
 	driver = Node3D.new()
 	driver.name = "Driver"
 	driver.position = Vector3(0, 0.55, 0.12)
-	_add(driver, "driver", driver.position)
+	head = Node3D.new()
+	head.position = NECK
+	driver.add_child(head)
+	_body = [_add(driver, "driver", driver.position), _add(driver, "arms", driver.position)]
+	_add(head, "head", driver.position + NECK)
 	add_child(driver)
+
+
+## Bakljus, avgasrör och vattnet i duschen hör till delarna och försvinner med dem.
+func _trim(n: Node3D, id: String) -> void:
+	if _tail == null: # lös del i garagets rutnät
+		return
+	var seat: bool = Parts.DEFS[id].kind == "core"
+	for p: Vector3 in TAILS.get("core" if seat else id, []):
+		for s in ([-1.0, 1.0] if p.x > 0.0 else [1.0]):
+			_quad(n, Vector3(p.x * s, p.y, p.z), _tail, 0.5)
+	var tips := []
+	if seat:
+		tips = [[Vector3(0.335, 0.455, 0.966), Vector3(0.13, 0.96, 0.17)]]
+	elif id == "rear_twin":
+		tips = [[Vector3(0.444, 0.315, 0.3), Vector3(0.1, 0.95, 0.3)], [Vector3(0.514, 0.315, 0.3), Vector3(0.1, 0.95, 0.3)]]
+	elif id == "rear_v8":
+		for k in 4:
+			tips.append([Vector3(0.545, 0.38 + k * 0.02, (-0.155 + k * 0.104) * 1.25 + 0.107), Vector3(0.3, 0.93, 0.18)])
+	for t in tips:
+		for s in [-1.0, 1.0]:
+			var q := _quad(n, Vector3(t[0].x * s, t[0].y, t[0].z), _flame, 1.0)
+			q.basis = Basis(Quaternion(Vector3.UP, Vector3(t[1].x * s, t[1].y, t[1].z).normalized()))
+			q.visible = false
+			_flames.append(q)
+			pipes += 1
+	if id == "seat_tub":
+		var w := Mist.shower()
+		w.position = Vector3(0, 1.115, 0.035)
+		n.add_child(w)
+
+
+static var _unit: QuadMesh
+
+
+func _quad(n: Node3D, at: Vector3, m: Material, size: float) -> MeshInstance3D:
+	if _unit == null:
+		_unit = QuadMesh.new()
+	var q := MeshInstance3D.new()
+	q.mesh = _unit
+	q.material_override = m
+	q.position = at
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	q.extra_cull_margin = size
+	n.add_child(q)
+	return q
+
+
+## Föraren lever: rattar, lutar sig mot kurvan, trycks bakåt av gas och framåt av broms.
+## steer -1..1, side och push = acceleration i g.
+func drive(steer: float, side: float, push: float, dt: float) -> void:
+	if driver == null:
+		return
+	var t := Time.get_ticks_msec() * 0.001 + get_instance_id() % 97
+	var want := Vector4(clampf(side, -1.2, 1.2) * 0.34 + sin(t * 1.1) * 0.008, -steer * 0.9, clampf(push, -1.0, 1.0) * 0.26 + sin(t * 2.1) * 0.014, 0)
+	_pose = _pose.lerp(want, 1.0 - exp(-dt * 9.0))
+	for i in 2: # bara armarna får rattens vinkel
+		_body[i].set_instance_shader_parameter("pose", _pose if i == 1 else Vector4(_pose.x, 0, _pose.z, 0))
+	var turn := Vector3(0.0, -steer * 0.55, clampf(side, -1.0, 1.0) * 0.16)
+	if look != Vector3.ZERO:
+		var d := look - driver.position - NECK
+		turn = Vector3(clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.4, 0.5), clampf(atan2(-d.x, -d.z), -1.75, 1.75), 0)
+	_turn = _turn.lerp(turn, 1.0 - exp(-dt * 7.0))
+	var up := NECK.y + 0.1
+	head.position = NECK + Vector3(_pose.x, 0, _pose.z) * up * up
+	head.rotation = _turn + Vector3(-_pose.z * 0.5, 0, -_pose.x * 0.5)
+
+
+## Bakljusens styrka och lågorna ur rören, båda 0..1.
+func lights(tail: float, fire: float) -> void:
+	_tail.set_shader_parameter("power", tail)
+	_flame.set_shader_parameter("fire", fire)
+	for q in _flames:
+		q.visible = fire > 0.03
 
 
 func blood(v: float) -> void:

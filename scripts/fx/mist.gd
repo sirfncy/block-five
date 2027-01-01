@@ -80,6 +80,88 @@ static func wheels() -> Mist:
 	return m
 
 
+## Duschen i badkaret.
+static func shower() -> GPUParticles3D:
+	var g := GPUParticles3D.new()
+	g.amount = 70
+	g.lifetime = 0.34
+	g.local_coords = false
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	g.visibility_aabb = AABB(Vector3(-2, -2, -2), Vector3(4, 3, 7))
+	var q := QuadMesh.new()
+	q.size = Vector2(0.006, 0.075)
+	g.draw_pass_1 = q
+	var p := ParticleProcessMaterial.new()
+	p.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.06
+	p.direction = Vector3(0, -1, -0.12)
+	p.spread = 9.0
+	p.initial_velocity_min = 1.4
+	p.initial_velocity_max = 1.9
+	p.inherit_velocity_ratio = 0.86 # fartvinden tar resten
+	p.particle_flag_align_y = true
+	g.process_material = p
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.75, 0.84, 0.92, 0.38)
+	m.roughness = 0.1
+	m.metallic_specular = 1.0
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	g.material_override = m
+	return g
+
+
+## Gnistor när metall släpar i asfalten.
+static func sparks() -> Mist:
+	var m := Mist.new()
+	var p := m._base(70, 0.5, 1.0, 1.0, 0.4, 1.0)
+	(m.draw_pass_1 as QuadMesh).size = Vector2(0.014, 0.14)
+	p.angle_min = 0.0
+	p.angle_max = 0.0
+	p.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(0.4, 0.01, 0.1)
+	p.direction = Vector3(0, 0.45, 1)
+	p.spread = 24.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 6.5
+	p.inherit_velocity_ratio = 0.3
+	p.gravity = Vector3(0, -9.0, 0)
+	p.particle_flag_align_y = true
+	var s := StandardMaterial3D.new()
+	s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	s.disable_fog = true
+	s.cull_mode = BaseMaterial3D.CULL_DISABLED
+	s.vertex_color_use_as_albedo = true
+	s.albedo_color = Color(6.0, 2.6, 0.7)
+	m.material_override = s
+	m.visibility_aabb = AABB(Vector3(-4, -1, -3), Vector3(8, 4, 16))
+	m.amount_ratio = 0.0
+	return m
+
+
+## Motorn kokar: mörk rök som växer när kylaren är slut.
+static func overheat() -> Mist:
+	var m := Mist.new()
+	var p := m._base(60, 1.5, 1.0, 0.3, 2.6, 0.4)
+	p.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.12
+	p.direction = Vector3(0, 1, 0.3)
+	p.spread = 14.0
+	p.initial_velocity_min = 0.8
+	p.initial_velocity_max = 1.7
+	p.inherit_velocity_ratio = 0.45
+	p.gravity = Vector3(0.1, 0.5, 0)
+	p.damping_min = 0.5
+	p.damping_max = 1.5
+	m.material_override = mat(Color(0.16, 0.155, 0.16), 0.03, 0.7, 0.4)
+	m.visibility_aabb = AABB(Vector3(-5, -1, -4), Vector3(10, 7, 20))
+	m.amount_ratio = 0.0
+	return m
+
+
 static func steam() -> Mist:
 	var m := Mist.new()
 	var p := m._base(26, 4.5, 1.0, 0.5, 3.4, 0.2)
@@ -129,6 +211,7 @@ static func embers() -> Mist:
 	s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	s.disable_fog = true
 	s.vertex_color_use_as_albedo = true
 	s.albedo_color = Color(5.0, 1.7, 0.35)
 	m.material_override = s

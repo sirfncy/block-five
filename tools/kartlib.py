@@ -2,7 +2,7 @@
 import math, random
 import bpy, bmesh
 import numpy as np
-from mathutils import Matrix, Vector, Euler, Quaternion
+from mathutils import Matrix, Vector, Euler, Quaternion, noise
 from mathutils.bvhtree import BVHTree
 
 # ytans nummer läses av shaders/car_paint.gdshader (COLOR.r * 16)
@@ -337,15 +337,16 @@ def text(self, s, at, ax, ay, h, m=WHITE, p=0.0, th=0.004, around=None):
     bpy.data.curves.remove(cu)
 
 
-def flesh(self, limbs, m, p=0.0, voxel=0.014, smooth=4, fold=0.0, freq=22.0, tris=2500):
-    """Mjuka former (kropp, dynor): kapslar [(a, b, ra, rb)] som smälts ihop till en yta."""
+def flesh(self, limbs, m, p=0.0, voxel=0.014, smooth=4, fold=0.0, freq=22.0, tris=2500, steps=.45):
+    """Mjuka former (kropp, kläder, dynor): kapslar [(a, b, ra, rb)] som smälts ihop till en yta.
+    fold = djup på vecken i meter. De löper tvärs över varje lem och är tätast vid lederna."""
     bm = bmesh.new()
-    for a, c, ra, rb in limbs:
-        a, c = V(a), V(c)
-        n = max(1, int((c - a).length / (min(ra, rb) * .45)))
+    L = [(V(a), V(c), ra, rb) for a, c, ra, rb in limbs]
+    for a, c, ra, rb in L:
+        n = max(1, int((c - a).length / (min(ra, rb) * steps)))
         for i in range(n + 1):
             t = i / n
-            bmesh.ops.create_icosphere(bm, subdivisions=2, radius=ra + (rb - ra) * t, matrix=Matrix.Translation(a.lerp(c, t)))
+            bmesh.ops.create_icosphere(bm, subdivisions=3 if steps < .4 else 2, radius=ra + (rb - ra) * t, matrix=Matrix.Translation(a.lerp(c, t)))
     me = bpy.data.meshes.new("fl")
     bm.to_mesh(me)
     bm.free()
@@ -360,9 +361,18 @@ def flesh(self, limbs, m, p=0.0, voxel=0.014, smooth=4, fold=0.0, freq=22.0, tri
     if fold > 0:
         ns = [v.normal.copy() for v in me2.vertices]
         for v, n in zip(me2.vertices, ns):
-            q = v.co
-            w = math.sin(q.y * freq + math.sin(q.x * freq * .7 + q.z * 9) * 1.7) * .6 + math.sin(q.z * freq * 1.3 + q.x * 14 + math.sin(q.y * 17)) * .4
-            v.co += n * w * fold
+            q, best = v.co, (9, None, 0, 0)
+            for a, c, ra, rb in L:
+                ab = c - a
+                t = max(0.0, min(1.0, (q - a).dot(ab) / max(ab.length_squared, 1e-9)))
+                e = (q - a - ab * t).length - ra - (rb - ra) * t
+                if e < best[0]:
+                    best = (e, ab.normalized(), t * ab.length, min(t, 1 - t) * ab.length)
+            _, ax, along, end = best
+            warp = noise.noise(q * 11) * .05 + noise.noise(q * 27 + V((3, 7, 1))) * .016
+            ridge = 1 - abs(math.sin((along + warp) * freq * 2))
+            deep = .35 + .65 * max(0, 1 - end / .09)
+            v.co += n * fold * (ridge ** 2 * deep * (.4 + .9 * abs(noise.noise(q * 9 + V((5, 0, 2))))) + .5 * noise.noise(q * 16))
     ob2 = bpy.data.objects.new("fl2", me2)
     bpy.context.scene.collection.objects.link(ob2)
     n = sum(len(q.vertices) - 2 for q in me2.polygons)

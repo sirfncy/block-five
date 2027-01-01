@@ -539,7 +539,7 @@ func probes() -> void:
 		return
 	for m in get_parent().find_children("*", "GeometryInstance3D", true, false):
 		if m != _rain:
-			(m as GeometryInstance3D).layers = 3
+			(m as GeometryInstance3D).layers = 3 | (m.layers & BlockWorld.ROAD_LAYER)
 	var n := 18
 	for i in n:
 		var s := track.length * (i + 0.5) / n

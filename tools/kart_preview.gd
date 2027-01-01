@@ -87,13 +87,13 @@ func _ready() -> void:
 		return
 	if Quality.arg("what") == "parts":
 		var i := 0
-		for id in ["hub", "driver"] + Parts.ORDER:
+		for id in ["hub", "driver", "arms", "head"] + Parts.ORDER:
 			var v := CarVisual.new()
 			v.mat = CarVisual.paint_material(Brand.SPRAY[i % 5])
 			v.mat.set_shader_parameter("progress", 1.0 if i % 2 else 0.0)
 			add_child(v)
 			v.position = Vector3((i % 6 - 2.5) * 1.9, 0.45, (i / 6 - 1) * 2.0)
-			if id in ["hub", "driver"]:
+			if id in ["hub", "driver", "arms", "head"]:
 				v._add(v, id, Vector3.ZERO)
 			else:
 				var n := v.part_node(id, Vector3i(4, 0, 4))
@@ -122,6 +122,21 @@ func _ready() -> void:
 			await shoot("val_" + k)
 			for v in row:
 				v.queue_free()
+	elif Quality.arg("what") == "driver": # föraren nära, rattande, med bakljus och lågor
+		var b := Build.preset("BOX KART")
+		b.choose("rear", "rear_v8")
+		var v := CarVisual.new()
+		add_child(v)
+		v.setup(b, Brand.SPRAY[0], 1.0)
+		v.position.y = -v.settle(b)
+		cam.fov = 30
+		for q in [["fram", Vector3(-1.5, 1.35, -2.0), 0.7], ["sida", Vector3(2.3, 1.2, 0.1), 0.0], ["bak", Vector3(1.3, 1.5, 3.6), -0.7]]:
+			for i in 60:
+				v.drive(q[2], -q[2] * 0.6, 0.0, 0.05)
+			v.lights(1.0, 0.8 if q[0] == "bak" else 0.0)
+			cam.position = q[1]
+			cam.look_at(Vector3(0, 0.85, 0.05) if q[0] != "bak" else Vector3(0, 0.6, 0.5))
+			await shoot("forare_" + q[0])
 	elif Quality.arg("what") == "props":
 		var i := 0
 		for id in Props.list():

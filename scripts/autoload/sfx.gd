@@ -8,6 +8,7 @@ const SETS := {
 	"glass": ["glass_1.wav", "glass_2.wav"],
 	"squish": ["squish_1.wav", "squish_2.wav"],
 	"crush": ["crush.wav"],
+	"backfire": ["backfire_1.wav", "backfire_2.wav"],
 	"thunder": ["thunder_1.wav", "thunder_2.wav"],
 	"spray": ["spray.wav"],
 	"beep": ["beep.wav"],
@@ -26,6 +27,7 @@ var _music: AudioStreamPlayer
 var _music_name := ""
 var _horde: AudioStreamPlayer
 var _engines: Array[AudioStreamPlayer] = []
+var _motors := {} ## motorljud per bakdel
 var _skids: Array[AudioStreamPlayer] = []
 var _rain: AudioStreamPlayer
 
@@ -64,6 +66,7 @@ func _ready() -> void:
 	_horde = _player(-60.0)
 	_horde.stream = _loop(_load("res://assets/sfx/zombie_horde.ogg"))
 	var eng := _loop(_load("res://assets/sfx/engine_loop.wav"))
+	_motors = {"": eng, "rear_v8": _loop(_load("res://assets/sfx/engine_v8.wav")), "rear_twin": _loop(_load("res://assets/sfx/engine_twin.wav"))}
 	var sk := _loop(_load("res://assets/sfx/skid_loop.wav"))
 	for i in 4:
 		var e := _player(-60.0)
@@ -138,7 +141,11 @@ func horde(loud: float) -> void:
 	_fade(_horde, loud)
 
 
-func engine(i: int, loud: float, pitch: float) -> void:
+func engine(i: int, loud: float, pitch: float, motor := "") -> void:
+	var s: AudioStream = _motors.get(motor, _motors[""])
+	if s and _engines[i].stream != s:
+		_engines[i].stop()
+		_engines[i].stream = s
 	_engines[i].pitch_scale = clampf(pitch, 0.3, 2.6)
 	_fade(_engines[i], loud)
 

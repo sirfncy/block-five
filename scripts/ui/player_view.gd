@@ -214,7 +214,7 @@ func _chase(dt: float) -> void:
 	if _was_back:
 		_was_back = false
 		snap()
-	var want := t.origin - heading * lerpf(4.9, 6.0, k) + Vector3.UP * lerpf(2.5, 2.35, k)
+	var want := t.origin - heading * lerpf(4.3, 5.1, k) + Vector3.UP * lerpf(2.15, 2.0, k)
 	var pr := car.track.project(want)
 	if absf(pr.y) > TrackPath.WALL - 0.6 and not car.track.is_corner(pr.x):
 		want = car.track.point(pr.x, signf(pr.y) * (TrackPath.WALL - 0.6)) + Vector3.UP * want.y
@@ -224,7 +224,7 @@ func _chase(dt: float) -> void:
 	if cam.global_position.distance_squared_to(_look) > 0.1:
 		cam.look_at(_look)
 	_punch = maxf(0.0, _punch - dt * 4.0)
-	cam.fov = lerpf(cam.fov, lerpf(68.0, 88.0, k) - 7.0 * _punch, 1.0 - exp(-dt * (4.0 + 14.0 * _punch)))
+	cam.fov = lerpf(cam.fov, lerpf(66.0, 84.0, k) - 7.0 * _punch, 1.0 - exp(-dt * (4.0 + 14.0 * _punch)))
 	_lean = lerpf(_lean, clampf(car.angular_velocity.y * car.speed * 0.0026, -0.05, 0.05), 1.0 - exp(-dt * 5.0))
 	cam.rotate_object_local(Vector3.BACK, _lean)
 	var rough := smoothstep(0.35, 1.0, k) * 0.0011 # vägen känns i hög fart

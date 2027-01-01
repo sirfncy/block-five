@@ -8,6 +8,10 @@ var rig: Node3D
 var shop: Workshop
 var tex: TextureRect
 var car: CarVisual
+var build: Build
+var steer := 0.25 ## så mycket föraren rattar på skoj
+var gaze := Vector3.ZERO ## något särskilt att titta på, i bilens rymd
+var _t := randf() * 10.0
 
 
 func _init() -> void:
@@ -48,7 +52,28 @@ func _ready() -> void:
 	_fit()
 
 
-func show_car(build: Build, color: Color, painted := 0.0, blood := 0.0) -> void:
+## Föraren provar ratten, ser sig om och glor på dig ibland.
+func _process(dt: float) -> void:
+	_t += dt
+	if build == null or car.driver == null or car.nodes.is_empty():
+		return
+	var s := sin(_t * 0.9) * sin(_t * 0.37) * steer * 1.6
+	if gaze != Vector3.ZERO:
+		car.look = gaze
+	elif fmod(_t, 9.0) > 5.2:
+		car.look = car.global_transform.affine_inverse() * cam.global_position
+	else:
+		car.look = Vector3.ZERO
+	car.drive(s, 0.0, 0.0, dt)
+	car.lights(0.3, 0.0)
+	var parts := build.all_parts()
+	for i in car.wheel_nodes:
+		if parts[i].at.z < 4:
+			car.nodes[i].rotation.y = -s * 0.6
+
+
+func show_car(build_: Build, color: Color, painted := 0.0, blood := 0.0) -> void:
+	build = build_
 	car.setup(build, color, painted)
 	car.blood(blood)
 	shop.position.y = car.settle(build)

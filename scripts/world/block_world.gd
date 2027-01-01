@@ -36,6 +36,9 @@ func setup(t: TrackPath) -> void:
 	storm.setup(self)
 
 
+const ROAD_LAYER := 1 << 18 ## det bilarnas markljus lyser på
+
+
 func _mesh(mesh: Mesh, mat: Material, pos: Vector3, parent: Node = self) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = mesh
@@ -78,7 +81,7 @@ func _ground() -> void:
 	_solid(Vector3(0, -1, 0), Vector3(400, 2, 400))
 	var p := PlaneMesh.new()
 	p.size = Vector2(320, 260)
-	_mesh(p, _asphalt("concrete_floor_worn_001", Color("a5a7a8"), 1.0), Vector3(0, -0.01, 0))
+	_mesh(p, _asphalt("concrete_floor_worn_001", Color("a5a7a8"), 1.0), Vector3(0, -0.01, 0)).layers |= ROAD_LAYER
 
 
 ## Ett band längs banan mellan två sidlägen.
@@ -150,27 +153,27 @@ func _road() -> void:
 	var w := TrackPath.ROAD_HALF
 	var road := _asphalt("asphalt_pit_lane", Color("d3d6da"))
 	road.set_shader_parameter("lanes", 1.0)
-	_mesh(ribbon(-w, w, 0.004), road, Vector3.ZERO)
+	_mesh(ribbon(-w, w, 0.004), road, Vector3.ZERO).layers |= ROAD_LAYER
 	for side in [-1.0, 1.0]: # kantsten, bara utseende så att hjulen inte fastnar
-		_mesh(_kerb(side * w, side), Mats.trim("concrete_wall_008", Color("a8a8a4"), 1.1, false, 1.0), Vector3.ZERO)
+		_mesh(_kerb(side * w, side), Mats.trim("concrete_wall_008", Color("a8a8a4"), 1.1, false, 1.0), Vector3.ZERO).layers |= ROAD_LAYER
 	var paint := _paint(Color("b9b8b0"), 0.5)
 	var edge := _paint(Color("a8842c"), 0.9)
 	for side in [-1.0, 1.0]:
-		_mesh(ribbon(side * (w - 0.42) - 0.05, side * (w - 0.42) + 0.05, 0.011), edge, Vector3.ZERO)
+		_mesh(ribbon(side * (w - 0.42) - 0.05, side * (w - 0.42) + 0.05, 0.011), edge, Vector3.ZERO).layers |= ROAD_LAYER
 	var s := 4.0
 	while s < track.length - 6.0: # streckad mittlinje
-		_mesh(ribbon(-0.08, 0.08, 0.012, s, s + 3.0), paint, Vector3.ZERO)
+		_mesh(ribbon(-0.08, 0.08, 0.012, s, s + 3.0), paint, Vector3.ZERO).layers |= ROAD_LAYER
 		s += 9.0
 	for i in 13: # startruta
 		for j in 2:
 			var l := -w + i * (w * 2.0 / 13.0)
 			var col := Brand.CHALK if (i + j) % 2 == 0 else Brand.ASPHALT
-			_mesh(ribbon(l, l + w * 2.0 / 13.0, 0.014, j * 0.8, (j + 1) * 0.8), _paint(col, 0.2), Vector3.ZERO)
+			_mesh(ribbon(l, l + w * 2.0 / 13.0, 0.014, j * 0.8, (j + 1) * 0.8), _paint(col, 0.2), Vector3.ZERO).layers |= ROAD_LAYER
 	# övergångsställen vid hörnen
 	for c in [TrackPath.HALF_X - TrackPath.RADIUS - 5.0]:
 		for i in 9:
 			var l2 := -w + 0.5 + i * 1.4
-			_mesh(ribbon(l2, l2 + 0.6, 0.012, c, c + 3.0), paint, Vector3.ZERO)
+			_mesh(ribbon(l2, l2 + 0.6, 0.012, c, c + 3.0), paint, Vector3.ZERO).layers |= ROAD_LAYER
 
 
 func _houses() -> void:

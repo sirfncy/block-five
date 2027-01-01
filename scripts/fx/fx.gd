@@ -110,6 +110,8 @@ func _take(xf: Transform3D, size: Vector3, vel: Vector3) -> Node3D:
 func debris_part(src: Node3D, size: Vector3, vel: Vector3) -> void:
 	var h := _take(src.global_transform, size * 0.9, vel)
 	for m in src.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh is QuadMesh: # bakljus och lågor slocknar
+			continue
 		var c := MeshInstance3D.new()
 		c.mesh = m.mesh
 		c.material_override = m.material_override
