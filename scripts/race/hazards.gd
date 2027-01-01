@@ -94,7 +94,8 @@ func setup(r: Race) -> void:
 		cs.shape = sh
 		body.add_child(cs)
 		n.add_child(body)
-	Explosion.at(self, Vector3(0, -30, 0), true)
+	for s in [track.length - 55.0, 45.0]: # en åt varje håll som kameran tittar före start
+		Explosion.at(self, track.point(s) + Vector3.DOWN * 22.0, true)
 
 
 func _process(dt: float) -> void:

@@ -16,6 +16,7 @@ var slots: Array[String] = [] ## alla fotoplatser, används av refs-verktyget
 
 func setup(t: TrackPath) -> void:
 	track = t
+	Mirror.clear()
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	street = Street.new()
 	add_child(street)
@@ -34,6 +35,9 @@ func setup(t: TrackPath) -> void:
 	storm = Storm.new()
 	add_child(storm)
 	storm.setup(self)
+	var mirror := Mirror.new()
+	add_child(mirror)
+	mirror.setup(self)
 
 
 const ROAD_LAYER := 1 << 18 ## det bilarnas markljus lyser på
@@ -71,7 +75,7 @@ func _asphalt(surface: String, tint: Color, slab := 0.0) -> ShaderMaterial:
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("slab", slab)
 	m.set_shader_parameter("rain", 1.0)
-	_wet.append(m)
+	_wet.append(Mirror.feed(m))
 	m.set_shader_parameter("ground", Mats.GROUND)
 	m.set_shader_parameter("walls", Vector4(TrackPath.HALF_X - TrackPath.WALL, TrackPath.HALF_Z - TrackPath.WALL, TrackPath.HALF_X + TrackPath.WALL, TrackPath.HALF_Z + TrackPath.WALL))
 	return m
@@ -135,6 +139,7 @@ func _paint(c: Color, wear: float) -> ShaderMaterial:
 	m.set_shader_parameter("surf_arm", Mats.tex("asphalt_pit_lane", "arm"))
 	m.set_shader_parameter("color", c)
 	m.set_shader_parameter("wear", wear)
+	Mirror.feed(m)
 	return m
 
 
@@ -289,7 +294,7 @@ func _light() -> void:
 	env.ambient_light_energy = 1.6
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.7
+	env.tonemap_exposure = 2.15
 	env.tonemap_white = 6.0
 	env.fog_light_color = Color("3c4556")
 	env.fog_density = 0.0065
@@ -381,7 +386,7 @@ func _apply_quality() -> void:
 		o.position = at + Vector3(0, 5.7, 0)
 		o.light_color = Color("ffb066")
 		o.light_specular = 0.22 # långa stråk i den våta gatan
-		o.light_energy = 13.0 if o is SpotLight3D else 5.0
+		o.light_energy = 17.0 if o is SpotLight3D else 6.0
 		o.light_size = 0.12
 		o.light_volumetric_fog_energy = 1.0 if o is SpotLight3D else 1.6
 		o.distance_fade_enabled = true

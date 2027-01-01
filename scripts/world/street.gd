@@ -18,6 +18,7 @@ var _mist: Array[Mist] = []
 var _bulb_lights: Array[OmniLight3D] = []
 var neon: Array[OmniLight3D] = []
 var _signs := 0
+var _shops := 0
 var _tint := {} ## samma nycklar som _many: färg per del
 var _rng := RandomNumberGenerator.new()
 var _many := {} ## "namn|ruta" -> transformer
@@ -235,7 +236,8 @@ func _old_blood() -> void:
 		mm.set_instance_custom_data(i, Color(_rng.randf(), _rng.randf(), 0, 0))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	mi.material_override = Workshop.blood("splats", Vector2(2, 2))
+	mi.material_override = Mirror.feed(Workshop.blood("splats", Vector2(2, 2)))
+	mi.layers |= BlockWorld.ROAD_LAYER
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	for i in 10: # någon har släpats: utdragna stänk som blir tunnare
@@ -246,13 +248,16 @@ func _old_blood() -> void:
 			var drag := PlaneMesh.new()
 			drag.size = Vector2(1.25 - k * 0.2, 3.4 + k * 0.5)
 			var b := track.basis_at(s).rotated(Vector3.UP, turn + _rng.randf_range(-0.06, 0.06))
-			_stain(drag, "splats", Vector2(2, 2), Vector2(_rng.randi() % 2, _rng.randi() % 2), Transform3D(b, track.point(s, l) + b.z * k * 1.5 + Vector3.UP * (0.022 + k * 0.0004)))
+			_stain(drag, "splats", Vector2(2, 2), Vector2(_rng.randi() % 2, _rng.randi() % 2), Transform3D(b, track.point(s, l) + b.z * k * 1.5 + Vector3.UP * (0.022 + k * 0.0004)), true)
 
 
-func _stain(mesh: Mesh, tex: String, cells: Vector2, cell: Vector2, xf: Transform3D) -> void:
+func _stain(mesh: Mesh, tex: String, cells: Vector2, cell: Vector2, xf: Transform3D, on_road := false) -> void:
 	var m := MeshInstance3D.new()
 	m.mesh = mesh
 	m.material_override = Workshop.blood(tex, cells, cell)
+	if on_road:
+		Mirror.feed(m.material_override)
+		m.layers |= BlockWorld.ROAD_LAYER
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.transform = xf
 	add_child(m)
@@ -353,7 +358,7 @@ func dress(mid: Vector3, b: Basis, wid: float, hgt: float, plan: Dictionary, rng
 		for i in cols:
 			if plan.kinds[r][i] != FacadeLibrary.BLANK:
 				_put(plan.style[2], at.call((i + 0.5 - cols * 0.5) * ew, (r + win.y) * EL, 0.0, Vector3(sx, sy, 1)), stone)
-	var signs := 0
+	var signs := {} # fönsterkanter där det hänger en skylt
 	for i in cols:
 		var x := (i + 0.5 - cols * 0.5) * ew
 		match plan.kinds[0][i]:
@@ -367,14 +372,16 @@ func dress(mid: Vector3, b: Basis, wid: float, hgt: float, plan: Dictionary, rng
 					_shop_name(at.call(x, 2.52, 0.135), rng)
 				if rng.randf() < 0.24:
 					_awning(at.call(x, 0.0, 0.1), rng)
-				elif rng.randf() < 0.17 and signs == 0 and absf(x - stair) > 4.0:
-					signs += 1
+				elif rng.randf() < 0.4 and signs.size() < 2 and i < cols - 1 and absf(x + ew * 0.5 - stair) > 4.0:
+					signs[i + 1] = true
 					_neon(at.call(x + ew * 0.5, 4.35, 0.1), rng)
 	for i in range(1, cols):
 		var x := (i - cols * 0.5) * ew
 		if absf(x - stair) > 3.6:
 			for r in range(1, rows):
 				var q := rng.randf()
+				if r == 1 and i in signs:
+					continue
 				if q < 0.1:
 					_put("aircon", at.call(x, r * EL + rng.randf_range(0.5, 1.3), 0.22))
 				elif q < 0.15:
@@ -392,7 +399,7 @@ func dress(mid: Vector3, b: Basis, wid: float, hgt: float, plan: Dictionary, rng
 		_stain(big, "splats", Vector2(2, 2), Vector2(rng.randi() % 2, rng.randi() % 2), at.call(hx + rng.randf_range(-1.5, 1.5), 1.5, 0.04))
 
 
-func _letters(text: String, height: float, mat: Material, xf: Transform3D) -> void:
+func _letters(text: String, height: float, mat: Material, xf: Transform3D, pitch := 0.0) -> void:
 	var t := TextMesh.new()
 	t.text = text
 	t.font = Brand.font()
@@ -400,6 +407,8 @@ func _letters(text: String, height: float, mat: Material, xf: Transform3D) -> vo
 	t.pixel_size = height / 46.0
 	t.depth = 0.02
 	t.curve_step = 3.0
+	if pitch > 0.0: # en bokstav per rad
+		t.line_spacing = pitch / t.pixel_size - t.font.get_height(t.font_size)
 	var m := MeshInstance3D.new()
 	m.mesh = t
 	m.material_override = mat
@@ -415,10 +424,10 @@ func _shop_name(xf: Transform3D, rng: RandomNumberGenerator) -> void:
 	var c: Color = [Color("c9c2b0"), Color("7d1a14"), Color("23302b"), Color("b88a2c"), Color("1d2f4a")][rng.randi() % 5]
 	m.albedo_color = c * 0.55
 	m.roughness = 0.75
-	if rng.randf() < 0.25:
-		m.emission_enabled = true
-		m.emission = c.lightened(0.2)
-		m.emission_energy_multiplier = 0.9
+	if rng.randf() < 0.4:
+		m = _tube(NEON[_shops % NEON.size()]).duplicate()
+		m.emission_energy_multiplier = 1.5 # små bokstäver: starkare än så går de inte att läsa
+	_shops += 1
 	_letters(["HARDWARE", "GROCERY", "TOBACCO", "BARBER", "CYCLES", "PAWN SHOP", "LAUNDRY", "SHOE REPAIR", "BAKERY", "CLOCKMAKER", "RADIO TV"][rng.randi() % 11], 0.27, m, xf)
 
 
@@ -433,11 +442,40 @@ func _awning(xf: Transform3D, rng: RandomNumberGenerator) -> void:
 	add_child(m)
 
 
+const NEON: Array[Color] = [Color("ff2412"), Color("18d8ff"), Color("ff9a2e"), Color("ff2a78"), Color("46ff86"), Color("ffb45c"), Color("4f86ff")]
+var _tubes := {}
+var _tube_mesh: ArrayMesh
+
+
+func _tube(c: Color) -> StandardMaterial3D:
+	if not _tubes.has(c):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c * 0.3
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = 3.2
+		_tubes[c] = m
+	return _tubes[c]
+
+
+## Alla åtta rören runt en skylt som ett enda föremål.
+func _frame() -> ArrayMesh:
+	if _tube_mesh == null:
+		var st := SurfaceTool.new()
+		for sd in [-1.0, 1.0]:
+			for z in [0.45, 1.11]:
+				st.append_from(CarVisual.box(0.03, 2.3, 0.03), 0, Transform3D(Basis.IDENTITY, Vector3(sd * 0.13, 0, z)))
+			for y in [1.15, -1.15]:
+				st.append_from(CarVisual.box(0.03, 0.03, 0.69), 0, Transform3D(Basis.IDENTITY, Vector3(sd * 0.13, y, 0.78)))
+		_tube_mesh = st.commit()
+	return _tube_mesh
+
+
 ## Lysande skylt rakt ut från väggen. Den färgar regnet och speglas i pölarna.
 func _neon(xf: Transform3D, rng: RandomNumberGenerator) -> void:
 	var names := ["BAR", "CINEMA", "HOTEL", "DINER", "GRILL", "PIZZA"]
 	var word: String = names[_signs % names.size()]
-	var c: Color = [Color("ff2a1c"), Color("ffb45c"), Color("ff3a2a"), Color("bfe0ff"), Color("ff7a2a")][_signs % 5]
+	var c: Color = NEON[_signs % NEON.size()]
 	_signs += 1
 	var box := MeshInstance3D.new()
 	box.mesh = model("skyltlada")
@@ -448,17 +486,23 @@ func _neon(xf: Transform3D, rng: RandomNumberGenerator) -> void:
 	m.albedo_color = c * 0.3
 	m.emission_enabled = true
 	m.emission = c
-	m.emission_energy_multiplier = 2.6
+	m.emission_energy_multiplier = 4.2
+	var tube := MeshInstance3D.new() # lysrör runt kanten, i en annan färg
+	tube.mesh = _frame()
+	tube.material_override = _tube(NEON[(_signs + 2) % NEON.size()])
+	tube.transform = xf
+	tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tube.visibility_range_end = 75.0
+	add_child(tube)
 	var step := 2.05 / word.length()
 	for sd in [-1.0, 1.0]:
-		for i in word.length():
-			var y := (word.length() * 0.5 - 0.5 - i) * step
-			_letters(word[i], minf(step * 0.82, 0.55), m, xf * Transform3D(Basis(Vector3.UP, sd * PI / 2), Vector3(sd * 0.11, y, 0.78)))
+		_letters("\n".join(word.split("")), minf(step * 0.82, 0.55), m, xf * Transform3D(Basis(Vector3.UP, sd * PI / 2), Vector3(sd * 0.11, 0, 0.78)), step)
 	var o := OmniLight3D.new()
 	o.position = xf * Vector3(0, -0.3, 1.0)
 	o.light_color = c
-	o.light_energy = 2.4
-	o.omni_range = 7.0
+	o.light_energy = 5.0
+	o.omni_range = 10.0
+	o.light_specular = 0.0 # själva skylten speglas redan i vägen (mirror.gd)
 	o.light_volumetric_fog_energy = 0.7
 	o.distance_fade_enabled = true
 	o.distance_fade_begin = 34.0
@@ -514,7 +558,8 @@ func apply_quality() -> void:
 	for o in fires:
 		o.visible = int(Quality.p.street_lights) > 0
 	for i in neon.size():
-		neon[i].visible = i < int(Quality.p.street_lights) and not off("neon")
+		var every := maxi(1, ceili(float(neon.size()) / maxf(float(Quality.p.street_lights), 1.0))) # få lampor: jämnt runt banan
+		neon[i].visible = i % every == 0 and int(Quality.p.street_lights) > 0 and not off("neon")
 	for o in _bulb_lights:
 		o.queue_free()
 	_bulb_lights.clear()
@@ -539,7 +584,8 @@ func probes() -> void:
 		return
 	for m in get_parent().find_children("*", "GeometryInstance3D", true, false):
 		if m != _rain:
-			(m as GeometryInstance3D).layers = 3 | (m.layers & BlockWorld.ROAD_LAYER)
+			var road: int = m.layers & BlockWorld.ROAD_LAYER
+			(m as GeometryInstance3D).layers = (2 | road) if road else 3 # gatan har sin egen spegel (mirror.gd)
 	var n := 18
 	for i in n:
 		var s := track.length * (i + 0.5) / n
@@ -552,6 +598,7 @@ func probes() -> void:
 			r.size = Vector3(46, 50, 46)
 		r.max_distance = 90.0
 		r.cull_mask = 2
+		r.reflection_mask = 0xFFFFF & ~(BlockWorld.ROAD_LAYER | 2) if not off("mirror") else 0xFFFFF
 		r.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 		r.blend_distance = 4.0
 		r.transform = Transform3D(track.basis_at(s), track.point(s) + Vector3.UP * 15.0)

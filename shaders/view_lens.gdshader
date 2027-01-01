@@ -80,10 +80,10 @@ void fragment() {
 
 	// färgton: kalla djupa skuggor, varma ljus, mjuk svärta
 	float l = dot(c, vec3(0.25, 0.62, 0.13));
-	c = mix(vec3(l), c, 1.1);
-	c += mix(vec3(-0.012, 0.0, 0.014), vec3(0.03, 0.008, -0.03), smoothstep(0.08, 0.75, l)) * smoothstep(0.0, 0.2, l);
+	c = mix(vec3(l), c, 1.16);
+	c += mix(vec3(-0.012, 0.005, 0.022), vec3(0.03, 0.008, -0.03), smoothstep(0.08, 0.7, l)) * smoothstep(0.0, 0.2, l);
 	c = mix(c, c * c * (3.0 - 2.0 * c), 0.26);
-	c *= 1.0 - 0.42 * smoothstep(0.12, 0.54, rr);
+	c *= 1.0 - 0.3 * smoothstep(0.14, 0.56, rr);
 	// korn: starkast i mellantonerna
 	uvec2 px = uvec2(FRAGCOORD.xy);
 	uint fr = uint(TIME * 24.0);

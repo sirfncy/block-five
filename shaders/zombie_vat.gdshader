@@ -64,6 +64,20 @@ void fragment() {
 	vec3 on_skin = mix(vec3(0.085, 0.0045, 0.0035), vec3(0.012, 0.0002, 0.0005), thick);
 	vec3 in_cloth = mix(c * vec3(0.62, 0.1, 0.08) + vec3(0.03, 0.0008, 0.0006), vec3(0.02, 0.0007, 0.0008), thick * 0.85);
 	c = mix(c, mix(on_skin, in_cloth, cloth), soak * mix(0.94, 1.0, cloth));
+	// väv: trådar i varp och inslag, slitna fläckar och mörka sömmar. Tonar bort innan den börjar flimra
+	float wpx = length(fwidth(lp));
+	vec2 wv = vec2(lp.x + lp.z, lp.y) * 420.0;
+	float weave = cloth * (1.0 - soak) * (1.0 - smoothstep(0.0025, 0.006, wpx));
+	if (weave > 0.01) { // bara på nära håll
+	float over = step(0.5, fract((floor(wv.x / PI) + floor(wv.y / PI)) * 0.5));
+	float thread = mix(abs(sin(wv.x)), abs(sin(wv.y)), over);
+	c *= mix(1.0, 0.55 + 0.6 * thread, weave * 0.75);
+	m += (vec2(cos(wv.x), cos(wv.y)) * 0.22) * weave * vec2(over, 1.0 - over);
+	}
+	float rub = texture(blood_tile, vec2(lp.x - lp.z * 0.5, lp.y) * 1.7 + tint * 3.0).b;
+	c = mix(c, c * mix(0.55, 1.5, smoothstep(0.25, 0.8, rub)), cloth * 0.55); // urtvättat och smutsigt om vartannat
+	m *= 1.0 + 0.7 * cloth; // djupare veck
+	mz = sqrt(max(1.0 - dot(m, m), 0.04));
 	ALBEDO = min(c * mix(1.3, 1.45, cloth), vec3(0.75)); // genomblöt av regnet
 	NORMAL = normalize(-T * inv * m.x + B * inv * m.y + n0 * mz);
 	ROUGHNESS = mix(orm.g * mix(0.86, 0.9, cloth), mix(mix(0.3, 0.1, thick), mix(0.62, 0.3, thick), cloth), soak);

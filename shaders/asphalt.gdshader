@@ -14,6 +14,7 @@ uniform float wetness = 1.0;
 uniform float rain = 0.0;
 uniform float detail = 0.0; // 1 = djup i sprickor och sten, droppar överallt (kraftig dator)
 varying vec3 wp;
+#include "res://shaders/mirror.gdshaderinc"
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // ringar där dropparna slår ner
 vec2 rings(vec2 q, float t) {
@@ -92,8 +93,8 @@ void fragment() {
 	float grain = (1.0 - arm.r) * 0.12 + crack * 0.05;
 	float dist = -VERTEX.z;
 	float damp = smoothstep(0.4, 0.55, low + grain) * wetness;    // mörk, fuktig yta
-	float film_ = smoothstep(0.49, 0.6, low + grain) * wetness;  // vatten mellan stenarna
-	float puddle = smoothstep(0.555, 0.615, low + grain * 0.4) * wetness; // stående vatten
+	float film_ = smoothstep(0.43, 0.57, low + grain) * wetness;  // vatten mellan stenarna
+	float puddle = smoothstep(0.525, 0.595, low + grain * 0.4) * wetness; // stående vatten
 	col *= mix(1.0, 0.5, max(damp, film_));
 	col = mix(col, vec3(0.02, 0.019, 0.017), puddle * 0.55); // grumligt
 	col *= mix(1.0, 0.62, rain); // blöt sten är mörk
@@ -125,4 +126,10 @@ void fragment() {
 	}
 	NORMAL_MAP = mix(mix(nor, water, film_ * 0.45), water, puddle * 0.97);
 	NORMAL_MAP_DEPTH = 1.35 - damp * 0.3;
+	if (mirror_on > 0.0) {
+		vec2 nm = (NORMAL_MAP.xy * 2.0 - 1.0) * NORMAL_MAP_DEPTH * mix(0.35, 1.0, max(puddle, film_)) * smoothstep(60.0, 8.0, dist);
+		vec3 v = -(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+		float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		RADIANCE = mirror(wp, v, normalize(vec3(nm.x, 1.0, -nm.y)), rough, ign);
+	}
 }

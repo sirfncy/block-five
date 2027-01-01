@@ -58,6 +58,7 @@ var _spray: Mist
 var _sparks: Mist
 var _smoke: Mist
 var _tail_light: OmniLight3D
+var _key: OmniLight3D ## himlens ljus på bilen själv, så att den syns mot den mörka vägen
 var _fire := 0.0 ## lågorna ur avgasrören
 var _was_gas := 0.0
 var _v_was := Vector3.ZERO
@@ -135,6 +136,16 @@ func setup(slot_: PlayerSlot, build_: Build, fx_: Fx, track_: TrackPath) -> void
 	_tail_light.omni_attenuation = 1.3
 	_tail_light.light_color = Color(1.0, 0.06, 0.03)
 	add_child(_tail_light)
+	_key = OmniLight3D.new()
+	_key.position = Vector3(-1.5, 2.9, 2.6)
+	_key.omni_range = 7.0
+	_key.omni_attenuation = 0.8
+	_key.light_color = Color("c8dcff")
+	_key.light_energy = 1.7
+	_key.light_size = 0.6
+	_key.light_volumetric_fog_energy = 0.0
+	_key.light_cull_mask = own
+	add_child(_key)
 	Quality.changed.connect(looks)
 	Quality.trimmed.connect(looks)
 	looks()
@@ -156,6 +167,7 @@ func looks() -> void:
 		_smoke.position = Vector3(0, 0.75, 0.75)
 		add_child(_smoke)
 	_tail_light.visible = Quality.p.street_lights >= 16
+	_key.visible = _tail_light.visible
 	# kostar 3 FPS med fyra vyer på en Mac: där får den vanliga strålkastaren räcka
 	_beam.visible = Quality.p.street_lights >= 16 or views < 2
 	if _spray:

@@ -212,7 +212,7 @@ void fragment() {
 					float jag = mix(r0, r1, fract(sec)) * (0.8 + 0.2 * step(0.5, fract(sec * 2.0))) * (shop ? 0.62 : 0.34) + 0.05;
 					float hole = hit * step(cl, jag);
 					float split = hit * (1.0 - hole) * smoothstep(0.006, 0.002, abs(fract(sec + 0.12 * sin(cl * 9.0 + ph * 20.0)) - 0.5) * cl * 0.7) * smoothstep(1.3, 0.2, cl); // sprickor ut från hålet
-					em = inside * lamp * lit * lum * 2.1;
+					em = inside * lamp * lit * lum * 3.4;
 					c = inside * (cur > 0.5 ? 0.3 : 0.05) * (1.0 - lit) * (0.4 + 0.6 * lum);
 					float film = smoothstep(0.45, 0.75, dirt) * 0.7 + smoothstep(0.16, 0.0, bar) * 0.35 + (shop ? smoothstep(0.9, 0.0, w.y) * 0.25 : 0.0);
 					c = mix(c, vec3(0.1, 0.098, 0.088), clamp(film, 0.0, 1.0) * 0.5 * (1.0 - hole));
