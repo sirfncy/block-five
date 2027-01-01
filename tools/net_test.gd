@@ -48,6 +48,7 @@ func _ready() -> void:
 	if role == "a": # eget bygge och samma färg som värden: ska rättas
 		Players.kb.build = Build.preset("SNOWPLOW")
 		Players.kb.build.place("spoiler", Vector3i(1, 1, 7))
+		Players.kb.build.choose("tire", "wheel_wood")
 	if role == "host":
 		await get_tree().create_timer(0.4).timeout
 		main.garage()

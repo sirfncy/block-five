@@ -1,11 +1,21 @@
 class_name GaragePanel
 extends Control
-## En spelares verkstad: rutnätsbygge med 3D-förhandsvisning och dolda stats.
+## En spelares verkstad. Först fyra val (däck, front, mittendel, bak) med egna egenskaper.
+## EXTRA PARTS öppnar rutnätet där lösa delar går att skruva dit ovanpå valen.
 
 signal wants_test
 signal ready_changed
 
-const CATS := {"wheel": "WHEELS", "axle": "CHASSI", "beam": "CHASSI", "front": "FRONT", "weight": "WEIGHT", "engine": "ENGINE", "spoiler": "SPOILER", "lamp": "LIGHTS"}
+const CATS := {"wheel": "WHEELS", "axle": "CHASSIS", "beam": "CHASSIS", "front": "FRONT", "weight": "WEIGHT", "engine": "ENGINE", "spoiler": "SPOILER", "lamp": "LIGHTS"}
+## Kamerans plats för varje val: vinkel, avstånd, höjd, blickpunkt (z < 0 är framåt)
+const VIEWS := {
+	"tire": [1.2, 4.3, 1.15, Vector3(0, 0.1, 0)],
+	"front": [2.35, 4.5, 1.5, Vector3(0, 0.2, -0.5)],
+	"seat": [2.1, 4.0, 2.2, Vector3(0, 0.45, 0)],
+	"rear": [0.62, 4.5, 1.7, Vector3(0, 0.25, 0.5)],
+}
+const ROW := 52.0 ## radhöjd i garagets lista
+const TOP := 70.0
 
 var slot: PlayerSlot
 var ready_ := false
@@ -28,6 +38,10 @@ var _msg_t := 0.0
 var _spin := 0.55
 var _t := 0.0
 var _hover := false
+var _row := 0
+var _free := false ## rutnätet öppet
+var _traits := {}
+var _cam_at := [1.2, 6.5, 2.0, Vector3.ZERO]
 
 
 func setup(s: PlayerSlot) -> void:
@@ -72,6 +86,19 @@ func setup(s: PlayerSlot) -> void:
 func _rebuild() -> void:
 	_stage.show_car(slot.build, slot.color(), 0.0)
 	_refresh_ghost()
+	_traits = RigStats.character(slot.build, pick())
+
+
+## Vilket av de fyra valen är markerat?
+func pick() -> String:
+	return Parts.SLOTS.keys()[_row]
+
+
+func _swap(step: int) -> void:
+	var l: Array = Parts.SLOTS[pick()]
+	slot.build.choose(pick(), l[posmod(l.find(slot.build.mods[pick()]) + step, l.size())])
+	Sfx.play("metal", 0.45, 1.25)
+	_rebuild()
 
 
 func id() -> String:
@@ -112,6 +139,20 @@ func act(a: String) -> void:
 	if ready_ and a not in ["done", "test"]:
 		ready_ = false
 		ready_changed.emit()
+	if a == "mode" or (a == "mirror" and not _free) or (a == "preset" and _free):
+		_free = not _free
+		Sfx.play("click", 0.6)
+		_refresh_ghost()
+		return
+	if not _free and a in ["up", "down", "left", "right", "prev", "next", "ok", "high", "low", "back"]:
+		match a:
+			"up", "high", "down", "low":
+				_row = posmod(_row + (-1 if a in ["up", "high"] else 1), Parts.SLOTS.size())
+				Sfx.play("click", 0.4, 1.3)
+				_traits = RigStats.character(slot.build, pick())
+			"left", "prev": _swap(-1)
+			"right", "next", "ok": _swap(1)
+		return
 	match a:
 		"up": _at.z -= 1
 		"down": _at.z += 1
@@ -129,7 +170,8 @@ func act(a: String) -> void:
 			var n: String = Build.PRESETS.keys()[slot.preset]
 			slot.build = Build.preset(n)
 			say("TEMPLATE: " + n)
-			_stage.show_car(slot.build, slot.color(), 0.0)
+			_rebuild()
+			return
 		"ok": _place()
 		"back": _remove()
 		"test":
@@ -173,11 +215,14 @@ func _place() -> void:
 func _remove() -> void:
 	var before := slot.build.parts.size()
 	var occ := slot.build.occupancy()
+	var bolted := false
 	for c in Parts.cells(id(), _at): # ta bort det som markören rör vid
-		if occ.get(c, 0) > 0:
+		if occ.has(c) and occ[c] <= slot.build.fixed:
+			bolted = true
+		elif occ.has(c):
 			slot.build.remove_at(c)
 			var m := Vector3i(Parts.GRID.x - 1 - c.x, c.y, c.z)
-			if _mirror and slot.build.occupancy().get(m, 0) > 0:
+			if _mirror:
 				slot.build.remove_at(m)
 			break
 	var n := before - slot.build.parts.size()
@@ -187,12 +232,28 @@ func _remove() -> void:
 			say("%d PARTS FELL OFF" % n)
 		_stage.show_car(slot.build, slot.color(), 0.0)
 	else:
-		say("NOTHING TO REMOVE HERE")
+		say("CHANGE THAT ONE IN THE PARTS LIST" if bolted else "NOTHING TO REMOVE HERE")
 
 
 ## Mus (P1): peka på rutnätet, vänsterklick sätter dit, högerklick tar bort, hjul byter del.
 func _gui_input(e: InputEvent) -> void:
 	if slot != Players.kb:
+		return
+	if not _free:
+		if e is InputEventMouseButton and e.pressed:
+			var u := _u()
+			var row := int((e.position.y / u - TOP) / ROW)
+			var on: bool = e.position.x < 330.0 * u and e.position.y > TOP * u and row < 4
+			match e.button_index:
+				MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT:
+					if on and row != _row:
+						_row = row
+						_traits = RigStats.character(slot.build, pick())
+						Sfx.play("click", 0.4, 1.3)
+					elif on:
+						act("right" if e.button_index == MOUSE_BUTTON_LEFT else "left")
+				MOUSE_BUTTON_WHEEL_UP: act("left")
+				MOUSE_BUTTON_WHEEL_DOWN: act("right")
 		return
 	if e is InputEventMouseMotion:
 		_hover = true
@@ -220,17 +281,25 @@ func _gui_input(e: InputEvent) -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	_msg_t -= dt
-	# kameran gungar lugnt så att alla sidor syns, men framåt är alltid uppåt på skärmen
-	_spin = 0.62 + sin(_t * 0.35) * (0.1 if _hover else 0.28)
+	# i rutnätet är framåt alltid uppåt på skärmen, annars visar kameran det valda från rätt håll
+	var wide := size.x > size.y * 1.1
+	var to: Array = [0.62 + sin(_t * 0.35) * (0.1 if _hover else 0.28), 5.9 if wide else 7.6, 3.3, Vector3(0, 0.15, 0)]
 	if ready_:
-		_spin = 0.75 + sin(_t * 0.6) * 0.5
-	var r := 5.9 if size.x > size.y * 1.1 else 7.6
-	_cam.position = Vector3(sin(_spin) * r, 1.7 if ready_ else 3.3, cos(_spin) * r)
-	_cam.look_at(Vector3(0, 0.15, 0))
-	_cam.h_offset = 0.0
-	_ghost.visible = not ready_
-	_ghost_box.visible = not ready_
-	_grid.visible = not ready_
+		to = [0.75 + sin(_t * 0.6) * 0.5, 5.9 if wide else 7.6, 1.7, Vector3(0, 0.15, 0)]
+	elif not _free:
+		to = VIEWS[pick()].duplicate()
+		to[0] += sin(_t * 0.4) * 0.16
+		to[1] *= 1.25 if wide else 1.7
+	var k := 1.0 - exp(-dt * 5.0)
+	for i in 4:
+		_cam_at[i] = lerp(_cam_at[i], to[i], k)
+	_cam.position = Vector3(sin(_cam_at[0]) * _cam_at[1], _cam_at[2], cos(_cam_at[0]) * _cam_at[1])
+	_cam.look_at(_cam_at[3])
+	_cam.h_offset = lerpf(_cam.h_offset, -0.55 if wide and not _free and not ready_ else 0.0, k)
+	var grid := _free and not ready_
+	_ghost.visible = grid
+	_ghost_box.visible = grid
+	_grid.visible = grid
 	_hud.queue_redraw()
 
 
@@ -239,19 +308,56 @@ func _tx(p: Vector2, s: String, sz: float, c := Brand.CHALK, al := HORIZONTAL_AL
 	_hud.draw_string(Brand.font(), p, s, al, w, int(sz), c)
 
 
+func _u() -> float:
+	return clampf(size.y / 700.0, 0.62, 1.4)
+
+
+## De fyra valen och vad det markerade valet betyder.
+func _draw_picks(u: float) -> void:
+	var col := slot.color()
+	var i := 0
+	for k in Parts.SLOTS:
+		var y := (TOP + i * ROW) * u
+		var on := i == _row
+		Gore.stroke(_hud, Rect2(10, y - (9 if on else 0) * u, (322 if on else 286) * u, (ROW + (11 if on else -5)) * u), i, col if on else Color(0.07, 0.065, 0.07, 0.88), true)
+		var ink := Color("0d0d0e") if on else Brand.CHALK
+		var at := Vector2(28 * u, y + 15 * u)
+		_hud.draw_string(Brand.font(), at, Parts.SLOT_NAMES[k], HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * u), Color(ink, 0.75))
+		var name_: String = Parts.DEFS[slot.build.mods[k]].name.to_upper()
+		_hud.draw_string(Brand.font(), at + Vector2(0, 24 * u), ("◀ %s ▶" % name_) if on else name_, HORIZONTAL_ALIGNMENT_LEFT, -1, int(25 * u), ink)
+		i += 1
+	var y := (TOP + 4 * ROW + 18) * u
+	_tx(Vector2(20, y), Parts.DEFS[slot.build.mods[pick()]].hint, 17 * u, Brand.CHALK)
+	# staplar åt höger = bättre än de andra alternativen, åt vänster = sämre
+	var x := 96 * u
+	var w := 180 * u
+	_hud.draw_rect(Rect2(10, y + 10 * u, 284 * u, (_traits.size() * 23 + 10) * u), Color(0.02, 0.015, 0.015, 0.72))
+	for k in _traits:
+		y += 23 * u
+		var v: float = _traits[k]
+		_tx(Vector2(20, y + 6 * u), k, 16 * u, Brand.CHALK)
+		_hud.draw_rect(Rect2(x, y - 1 * u, w, 2 * u), Color(0.3, 0.28, 0.29))
+		var l := absf(v) * w * 0.5
+		if l > 1.5 * u:
+			_hud.draw_rect(Rect2(x + w * 0.5 - (l if v < 0.0 else 0.0), y - 5 * u, l, 10 * u), Brand.SPRAY[3] if v > 0.0 else Brand.DANGER)
+		_hud.draw_rect(Rect2(x + w * 0.5 - u, y - 8 * u, 2 * u, 16 * u), Brand.CHALK)
+
+
 func _draw_hud() -> void:
 	var z := _hud.size
-	var u := clampf(z.y / 700.0, 0.62, 1.4)
+	var u := _u()
 	var col := slot.color()
 	_hud.draw_rect(Rect2(0, 0, z.x, 4 * u), col)
 	Gore.stroke(_hud, Rect2(8, 8 * u, 84 * u, 48 * u), slot.index, col, true)
 	_hud.draw_string(Brand.font(), Vector2(24, 46 * u), slot.label(), HORIZONTAL_ALIGNMENT_LEFT, -1, int(38 * u), Color("0d0d0e"))
 	_tx(Vector2(22 + 78 * u, 46 * u), "GARAGE", 40 * u)
-	# vald del
-	var d: Dictionary = Parts.DEFS[id()]
-	_tx(Vector2(20, 80 * u), "◀ %s ▶" % CATS[d.kind], 17 * u, Brand.DIM)
-	_tx(Vector2(20, 112 * u), d.name.to_upper(), 31 * u, Brand.CHALK)
-	_tx(Vector2(20, 136 * u), d.hint, 17 * u, Brand.DIM)
+	if _free: # vald lös del
+		var d: Dictionary = Parts.DEFS[id()]
+		_tx(Vector2(20, 80 * u), "EXTRA PARTS   ◀ %s ▶" % CATS[d.kind], 17 * u, Brand.DIM)
+		_tx(Vector2(20, 112 * u), d.name.to_upper(), 31 * u, Brand.CHALK)
+		_tx(Vector2(20, 136 * u), d.hint, 17 * u, Brand.DIM)
+	elif not ready_:
+		_draw_picks(u)
 	# dolda siffror
 	var rep := RigStats.of(slot.build).report()
 	var w := minf(230.0 * u, z.x * 0.36)
@@ -276,10 +382,13 @@ func _draw_hud() -> void:
 	if ready_:
 		Gore.stroke(_hud, Rect2(z.x * 0.5 - 190 * u, z.y * 0.8 - 74 * u, 380 * u, 98 * u), 3)
 		_tx(Vector2(0, z.y * 0.8), "READY", 70 * u, Brand.CHALK, HORIZONTAL_ALIGNMENT_CENTER, z.x)
-	elif slot.source == "keyboard":
-		_tx(Vector2(20, z.y - 46 * u), "WASD MOVE    R/F HEIGHT    Q/E CHANGE PART    SPACE PLACE    X REMOVE    MOUSE WORKS TOO", 15 * u, Brand.DIM)
-		_tx(Vector2(20, z.y - 22 * u), "M MIRROR    P TEMPLATE    T TEST DRIVE    ENTER READY", 15 * u, Brand.CHALK)
-	elif slot.source == "gamepad":
-		_tx(Vector2(20, z.y - 22 * u), "A PLACE   B REMOVE   LB/RB PART   L3/R3 HEIGHT   Y TEMPLATE   BACK TEST DRIVE   START READY", 15 * u, Brand.DIM)
 	else:
-		_tx(Vector2(20, z.y - 22 * u), "BUILD WITH YOUR PHONE", 15 * u, Brand.DIM)
+		var help: Array = {
+			"keyboard": ["W/S CHOOSE    A/D CHANGE    MOUSE WORKS TOO", "P TEMPLATE    B EXTRA PARTS    T TEST DRIVE    ENTER READY",
+				"WASD MOVE    R/F HEIGHT    Q/E PART    SPACE PLACE    X REMOVE    M MIRROR", "B DONE WITH EXTRAS    T TEST DRIVE    ENTER READY"],
+			"gamepad": ["D-PAD CHOOSE AND CHANGE", "Y TEMPLATE   X EXTRA PARTS   BACK TEST DRIVE   START READY",
+				"A PLACE   B REMOVE   LB/RB PART   L3/R3 HEIGHT   X MIRROR", "Y DONE WITH EXTRAS   BACK TEST DRIVE   START READY"],
+		}.get(slot.source, ["", "BUILD WITH YOUR PHONE", "", "BUILD WITH YOUR PHONE"])
+		var o := 2 if _free else 0
+		_tx(Vector2(20, z.y - 46 * u), help[o], 15 * u, Color("a8a099"))
+		_tx(Vector2(20, z.y - 22 * u), help[o + 1], 15 * u, Brand.CHALK)

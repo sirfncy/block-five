@@ -3,14 +3,14 @@ extends Node
 ## värden, även om en telefon eller handkontroll också är kopplad dit. Ansluter man
 ## till någon annans spel får tangentbordet den plats värden delar ut.
 
-signal menu(slot: PlayerSlot, action: String) ## up/down/left/right/ok/back/prev/next/high/low/mirror/preset/test/done
+signal menu(slot: PlayerSlot, action: String) ## up/down/left/right/ok/back/prev/next/high/low/mirror/preset/mode/test/done
 signal roster_changed
 
 const SAVE := "user://rigs.json"
 const KEYS := {
 	KEY_W: "up", KEY_UP: "up", KEY_S: "down", KEY_DOWN: "down", KEY_A: "left", KEY_LEFT: "left", KEY_D: "right", KEY_RIGHT: "right",
 	KEY_SPACE: "ok", KEY_ENTER: "done", KEY_KP_ENTER: "done", KEY_BACKSPACE: "back", KEY_X: "back", KEY_DELETE: "back",
-	KEY_Q: "prev", KEY_E: "next", KEY_R: "high", KEY_F: "low", KEY_M: "mirror", KEY_P: "preset", KEY_T: "test",
+	KEY_Q: "prev", KEY_E: "next", KEY_R: "high", KEY_F: "low", KEY_M: "mirror", KEY_P: "preset", KEY_T: "test", KEY_B: "mode",
 }
 const PAD := {
 	JOY_BUTTON_DPAD_UP: "up", JOY_BUTTON_DPAD_DOWN: "down", JOY_BUTTON_DPAD_LEFT: "left", JOY_BUTTON_DPAD_RIGHT: "right",

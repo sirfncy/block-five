@@ -8,7 +8,7 @@ const WEB := "res://qr_controller/web/"
 const FILES := {"/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/style.css": ["style.css", "text/css"], "/font.ttf": ["font.bin", "font/ttf"], "/title.png": ["title.bin", "image/png"]}
 const BASE_PORT := 5055
 const RATE_MS := 1000.0 / 30.0
-const MENU: Array[String] = ["up", "down", "left", "right", "ok", "back", "prev", "next", "high", "low", "mirror", "preset", "test", "done"]
+const MENU: Array[String] = ["up", "down", "left", "right", "ok", "back", "prev", "next", "high", "low", "mirror", "preset", "mode", "test", "done"]
 const MAX_CONNS := 24
 
 var joinable := true

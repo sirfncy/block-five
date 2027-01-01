@@ -159,6 +159,11 @@ func _shape(pos: Vector3, size: Vector3) -> void:
 	_shapes.append(cs)
 
 
+## 0..1: hur svårt det är att dra ut föraren ur det som är kvar av bilen.
+func guard() -> float:
+	return stats.guard if stats else 0.0
+
+
 func lamp_count() -> int:
 	var a := build.all_parts()
 	return alive.filter(func(i): return Parts.DEFS[a[i].id].kind == "lamp").size()
@@ -329,13 +334,15 @@ func _drive(dt: float) -> void:
 	_lat_g = lat_sum / maxf(mass * RigStats.G, 1.0)
 	var flat := Vector3(v.x, 0, v.z)
 	apply_central_force(-flat * flat.length() * stats.drag - flat * mass * 0.012)
+	if grounded > 0 and flat.length() > 0.5:
+		apply_central_force(-flat.normalized() * mass * stats.roll)
 	if grounded > 0:
 		apply_central_force(-b.y * stats.down * speed * speed * 0.6)
 		# lite hjälp så att tangentbord räcker: dra gir-hastigheten mot dit ratten pekar
 		var want_yaw := -steer * clampf(speed * 0.2, -1.0, 1.0) * lerpf(2.1, 1.15, clampf(absf(speed) / 25.0, 0, 1)) * clampf(stats.mu, 0.4, 1.25)
 		apply_torque(b.y * (want_yaw - angular_velocity.dot(b.y)) * inertia.y * 4.0)
 	# klängande kroppar och svärm bromsar
-	var hold := latched * 170.0 + swarm_drag * mass * 9.0
+	var hold := latched * 170.0 * (1.0 - guard()) + swarm_drag * mass * 9.0
 	if hold > 0.0 and flat.length() > 0.5:
 		apply_central_force(-flat.normalized() * minf(hold, mass * flat.length() * 4.0))
 
@@ -394,7 +401,7 @@ func zombie_front_hit(x: float, closing: float, zmass: float) -> String:
 		var soft := 0.3 if Parts.DEFS[build.all_parts()[f.i].id].kind == "wheel" else 1.0
 		_hurt(f.i, kj * (2.0 + 5.0 * through) * soft)
 	if col >= 1 and col <= 3:
-		radiator = maxf(0.0, radiator - kj * through * 0.75)
+		radiator = maxf(0.0, radiator - kj * through * 0.75 * (1.0 - stats.shield * 0.6))
 	var a := build.all_parts()
 	for i in alive.duplicate():
 		if Parts.DEFS[a[i].id].kind == "lamp" and absi(a[i].at.x - col) <= 1:
@@ -406,7 +413,7 @@ func zombie_front_hit(x: float, closing: float, zmass: float) -> String:
 	blood_amount = minf(1.0, blood_amount + 0.05)
 	visual.blood(blood_amount)
 	bumped.emit(clampf(loss / 6.0 + 0.12, 0.0, 1.0))
-	if (closing < 4.0 or randf() < f.snag * (1.0 - closing / 32.0)) and latched < 6:
+	if (closing < 4.0 or randf() < f.snag * (1.0 - closing / 32.0) * (1.0 - guard() * 0.5)) and latched < 6:
 		latched += 1
 		_latch_t = maxf(_latch_t, 1.4)
 		return "latch"
@@ -432,7 +439,7 @@ func impact(local_at: Vector3, dv: float, sharp := 1.0) -> void:
 	if best >= 0:
 		_hurt(best, dmg * (1.0 - absorb * 0.75))
 	if local_at.z < -0.6:
-		radiator = maxf(0.0, radiator - dmg * (1.0 - absorb) * 0.16)
+		radiator = maxf(0.0, radiator - dmg * (1.0 - absorb) * 0.16 * (1.0 - stats.shield * 0.6))
 	bumped.emit(clampf(dv / 11.0, 0.1, 1.0))
 	Sfx.play("metal", clampf(dv / 12.0, 0.15, 1.0), 0.8)
 	if dv > 7.0:
@@ -512,7 +519,7 @@ func crush() -> void:
 	fx.glass(global_position + Vector3.UP * 0.8, linear_velocity, 40)
 	fx.blood(global_position + Vector3.UP, linear_velocity * 0.4, 40)
 	var a := build.all_parts()
-	var loose := alive.filter(func(i): return i > 0 and Parts.DEFS[a[i].id].kind in ["wheel", "lamp", "front", "spoiler"])
+	var loose := alive.filter(func(i): return i > 0 and Parts.DEFS[a[i].id].kind in ["wheel", "lamp", "front", "spoiler", "rear"])
 	loose.shuffle()
 	for i in loose.slice(0, 0 if puppet else 3):
 		if alive.has(i):

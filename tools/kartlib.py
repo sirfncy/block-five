@@ -283,21 +283,28 @@ class Part:
         dirs = [V(x).normalized() for x in d]
         col = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
         cache = {}
+        # läs allt en gång: varje uppslag i corner_normals räknar annars om hela modellen
+        L = len(me.loops)
+        nor, vix, out = np.empty(L * 3, np.float32), np.empty(L, np.int32), np.empty((L, 4), np.float32)
+        me.corner_normals.foreach_get("vector", nor)
+        me.loops.foreach_get("vertex_index", vix)
+        nor, pos = nor.reshape(-1, 3).tolist(), [v.co.copy() for v in me.vertices]
+        vix = vix.tolist()
         for pi, q in enumerate(me.polygons):
             _, m, p, w = self.f[order[pi]]
             for li in q.loop_indices:
-                vi = me.loops[li].vertex_index
-                n = me.corner_normals[li].vector
+                vi, n = vix[li], V(nor[li])
                 key = (vi, round(n.x, 1), round(n.y, 1), round(n.z, 1))
                 if key not in cache:
-                    o, hit = me.vertices[vi].co + n * 0.004, 0.0
+                    o, hit = pos[vi] + n * 0.004, 0.0
                     for r in dirs:
                         r = r if r.dot(n) > 0 else -r
                         h = tree.ray_cast(o, (r + n * .35).normalized(), reach)
                         if h[0] is not None:
                             hit += 1.0 - h[3] / reach * .7
                     cache[key] = max(0.0, 1.0 - hit / ao_rays * 1.15)
-                col.data[li].color = ((m + .5) / 16.0, p, cache[key], w)
+                out[li] = ((m + .5) / 16.0, p, cache[key], w)
+        col.data.foreach_set("color", out.ravel())
         me.color_attributes.active_color = col
         return ob
 

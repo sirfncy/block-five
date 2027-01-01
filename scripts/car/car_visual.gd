@@ -1,9 +1,10 @@
 class_name CarVisual
 extends Node3D
-## Bygger bilen av modellerna i assets/karts/karts.glb (en mesh per del, samma namn som
-## delens id). De görs av tools/build_karts.py. Allt ritas med ett enda material.
+## Bygger bilen av modellerna i assets/karts/ (en mesh per del, samma namn som delens id).
+## De görs av tools/build_karts.py och tools/build_mods.py. Allt ritas med ett enda material.
 
-const MODELS := "res://assets/karts/karts.glb"
+const MODELS: Array[String] = ["res://assets/karts/karts.glb", "res://assets/karts/mods_seat.glb",
+	"res://assets/karts/mods_rear.glb", "res://assets/karts/mods_wheel.glb"]
 static var _meshes := {}
 
 var mat: ShaderMaterial
@@ -58,10 +59,11 @@ func part_node(id: String, at: Vector3i) -> Node3D:
 
 static func model(id: String) -> Mesh:
 	if _meshes.is_empty():
-		var root: Node = load(MODELS).instantiate()
-		for m in root.find_children("*", "MeshInstance3D", true, false):
-			_meshes[String(m.name)] = m.mesh
-		root.free()
+		for f in MODELS:
+			var root: Node = load(f).instantiate()
+			for m in root.find_children("*", "MeshInstance3D", true, false):
+				_meshes[String(m.name)] = m.mesh
+			root.free()
 	return _meshes[id]
 
 

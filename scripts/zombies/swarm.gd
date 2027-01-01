@@ -109,7 +109,7 @@ func _press(c: Car, dt: float) -> void:
 	if inside > 0.0:
 		var deep := clampf(inside / 7.0, 0.0, 1.0)
 		c.swarm_drag = lerpf(0.12, 0.75, deep)
-		c.caught = minf(1.0, c.caught + dt / float(level.grab) * lerpf(0.45, 1.25, deep))
+		c.caught = minf(1.0, c.caught + dt / float(level.grab) * lerpf(0.45, 1.25, deep) * (1.0 - 0.55 * c.guard()))
 	else:
 		c.swarm_drag = 0.0
 		c.caught = maxf(0.0, c.caught - dt * 0.35)

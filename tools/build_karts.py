@@ -386,10 +386,9 @@ def lamp(q):
     q.tube([(0, .02, .13), (0, -.02, .19), (.03, -.2, .16)], .008, RUBBER, fil=.06)
 
 
-@part
-def core(q):
-    hx, hz = .6, .84
-    # ram
+# Motorlådan i bitar, så att tools/build_mods.py kan bygga andra mittendelar på samma ram.
+def c_frame(q):
+    hz = .84
     for s in (-1, 1):
         q.tube([(s * .5, -.175, -hz), (s * .5, -.175, hz)], .03, STEEL, .5, square=True, fil=0)
         q.tube([(s * .56, .0, -hz + .06), (s * .635, .03, -.3), (s * .635, .03, .45), (s * .52, .0, hz - .03)], .021, STEEL, 1, fil=.15)  # sidorör
@@ -399,10 +398,14 @@ def core(q):
         q.tube([(-.5, -.175, z), (.5, -.175, z)], .026, STEEL, .4, square=True, fil=0)
         for s in (-1, 1):
             q.weld((s * .465, -.15, z - .03), (s * .465, -.15, z + .03))
-    # golv av plankor
+
+
+def c_floor(q):  # golv av plankor
     for i in range(7):
         q.box((-.45 + i * .15, -.135, 0), (.145, .022, 1.62), m=WOOD, p=.7, bev=.004, cuts=2, dent=.0012)
-    # sidor: plankor och plåt
+
+
+def c_sides(q):  # sidor: plankor och plåt
     for s in (-1, 1):
         q.box((s * .575, -.05, -.02), (.024, .145, 1.58), m=WOOD, p=1, bev=.004, cuts=3, dent=.0016)
         q.box((s * .578, .1, .0), (.024, .14, 1.3), (0, 0, s * -.05), m=WOOD, p=1, bev=.004, cuts=3, dent=.0016)
@@ -416,7 +419,9 @@ def core(q):
         for y in (-.04, .12):
             q.rivets((s * .597, y, zc - .16), (s * .597, y, zc + .16), 7, (s, 0, 0), .006, STEEL, .5)
         q.text("5", (s * .612, .035, zc), (0, 0, -s), (0, 1, 0), .19, WHITE, 0, .003)
-    # nos: böjd plåthuv
+
+
+def c_nose(q):  # nos: böjd plåthuv
     q.grid(lambda u, v: ((u - .5) * (1.02 + .14 * v), .02 + .23 * math.sin(min(1, v * 1.15) * 1.5) + .035 * math.sin(u * math.pi), -.83 + v * .5), 12, 9, .008, SHEET, 1)
     for s in (-1, 1):
         q.plate([(-.83, -.13), (-.33, -.13), (-.33, .24), (-.5, .2), (-.7, .1), (-.83, .01)], [], (s * .55, 0, 0), (0, 0, 1), (0, 1, 0), .01, SHEET, 1)
@@ -424,14 +429,18 @@ def core(q):
         q.box((s * .3, .25, -.45), (.035, .015, .05), m=CHROME, p=0)
     for i in range(5):  # gälar i huven
         q.box((0, .215 + .012 * i, -.61 + i * .045), (.34, .008, .035), (.5, 0, 0), m=SHEET, p=1, bev=.003)
-    # kylare
+
+
+def c_radiator(q):  # kylare
     q.box((0, -.05, -.845), (.84, .24, .03), m=IRON, p=0)
     q.tube([(-.43, -.175, -.87), (.43, -.175, -.87), (.43, .08, -.87), (-.43, .08, -.87), (-.43, -.16, -.87)], .02, CHROME, .3, square=True, fil=0)
     for i in range(20):
         q.box((-.4 + i * .042, -.05, -.866), (.006, .235, .02), m=STEEL, p=0, bev=0)
     for y in (-.1, 0.0):
         q.cyl((-.42, y, -.875), (.42, y, -.875), .006, m=CHROME, n=8)
-    # instrumentbräda
+
+
+def c_dash(q):  # instrumentbräda
     q.box((0, .21, -.34), (.95, .16, .03), (-.25, 0, 0), m=WOOD, p=.4, bev=.006)
     for x, r in ((-.2, .055), (.2, .055), (.33, .035)):
         q.lathe([(r, 0), (r, .02), (r * .86, .022), (r * .82, .01)], (x, .215, -.322), (0, .25, .97), 22, CHROME)
@@ -439,7 +448,9 @@ def core(q):
         q.box((x + r * .15, .222 + r * .15, -.3085), (r * .9, .005, .002), (-.25, 0, .8), m=RED, p=0, bev=0)
     for i in range(4):
         q.cyl((-.06 + i * .04, .18, -.33), (-.06 + i * .04, .19, -.295), .005, m=CHROME, n=8)
-    # skålstol
+
+
+def c_seat(q):  # skålstol
     def seat(u, v):
         if v < .45:
             t = v / .45
@@ -453,7 +464,9 @@ def core(q):
     q.grid(seat, 14, 18, .03, LEATHER, 0)
     for v in (.1, .22, .34, .58, .7, .82):
         q.tube([V(seat(.22 + .56 * k / 6, v)) + V((0, .017 if v < .45 else .0, 0 if v < .45 else -.018)) for k in range(7)], .006, LEATHER, 0, n=5, fil=0)
-    # störtbåge
+
+
+def c_bar(q):  # störtbåge
     q.tube([(-.36, -.15, .3), (-.33, .55, .3), (-.2, .92, .3), (.2, .92, .3), (.33, .55, .3), (.36, -.15, .3)], .028, STEEL, 1, n=14, fil=.16, bend=7)
     q.tube([(-.345, .3, .3), (.345, .3, .3)], .02, STEEL, .8, fil=0)
     for s in (-1, 1):
@@ -465,7 +478,9 @@ def core(q):
     for i in range(6):  # tejpad stoppning på bågen
         x = -.14 + i * .056
         q.lathe([(.034, -.028), (.043, -.022), (.043, .022), (.034, .028)], (x, .92, .3), (1, 0, 0), 14, STRAP if i % 2 else RUBBER)
-    # motor bak
+
+
+def c_motor(q):  # motor bak
     engine(q, (0, .02, .56), 1.12)
     q.cyl((-.3, .27, .56), (-.18, .24, .56), .075, m=CHROME, n=26)  # luftfilter
     q.lathe([(.078, -.05), (.084, -.045)] + [(.084 - (.008 if i % 2 else 0), -.04 + i * .008) for i in range(11)] + [(.084, .045), (.078, .05), (0, .052)], (-.32, .275, .56), (-1, .25, 0), 26, FABRIC)
@@ -494,7 +509,9 @@ def core(q):
     q.lathe([(0, 0), (.045, .002), (.05, .02), (.05, .2), (.035, .235), (.016, .245), (.016, .27), (0, .27)], (-.44, -.11, .36), (0, 1, 0), 20, RED, 0)
     q.box((-.44, .17, .36), (.02, .02, .08), m=IRON, p=0)
     q.lathe([(.052, -.01), (.055, 0), (.052, .01)], (-.44, .02, .36), (0, 1, 0), 20, STEEL)
-    # bakplåt med baklyktor och skylt
+
+
+def c_tail(q):  # bakplåt med baklyktor och skylt
     q.plate([(-.55, -.16), (.55, -.16), (.55, .06), (.42, .09), (-.42, .09), (-.55, .06)], [(-.05 + .1 * i, .045, .02) for i in range(-3, 5)], (0, 0, .83), (1, 0, 0), (0, 1, 0), .01, SHEET, 1, fil=.02)
     q.box((0, -.07, .842), (.36, .11, .008), m=WHITE, p=0, bev=.002)
     q.text("BLOCK 5", (0, -.07, .848), (1, 0, 0), (0, 1, 0), .075, IRON, 0, .003)
@@ -502,6 +519,12 @@ def core(q):
         q.lathe([(.05, 0), (.054, .012), (.046, .02)], (s * .43, -.04, .835), (0, 0, 1), 20, CHROME)
         q.lathe([(.046, .012), (.035, .03), (0, .036)], (s * .43, -.04, .835), (0, 0, 1), 20, RED)
         q.bolt((s * .165, -.07, .846), (0, 0, 1), .007)
+
+
+@part
+def core(q):
+    for f in (c_frame, c_floor, c_sides, c_nose, c_radiator, c_dash, c_seat, c_bar, c_motor, c_tail):
+        f(q)
 
 
 @part
@@ -593,17 +616,19 @@ def driver(q):  # origo i bilens (0, .55, .12). Golv ca -.42
     q.tube([c - ax * .02, c - ax * .3], .015, STEEL, fil=0)
 
 
-def main():
+def main(out="karts", names=None, rays=20):
     tot = 0
-    for n, q in PARTS.items():
-        ob = q.build()
+    for n in names or PARTS:
+        q = PARTS[n]
+        ob = q.build(rays)
         t = sum(len(p.vertices) - 2 for p in ob.data.polygons)
         tot += t
-        print("DEL %-12s %6d trianglar" % (n, t))
+        print("DEL %-12s %6d trianglar" % (n, t), flush=True)
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     os.makedirs(root + "/assets/karts", exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=root + "/assets/karts/karts.glb", export_format="GLB", export_materials="NONE", export_vertex_color="ACTIVE", export_yup=True, export_texcoords=False, export_animations=False)
+    bpy.ops.export_scene.gltf(filepath=root + "/assets/karts/%s.glb" % out, export_format="GLB", export_materials="NONE", export_vertex_color="ACTIVE", export_yup=True, export_texcoords=False, export_animations=False)
     print("KLAR %d trianglar" % tot)
 
 
-main()
+if __name__ == "__main__":
+    main()

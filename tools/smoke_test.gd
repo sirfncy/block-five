@@ -56,27 +56,65 @@ func _track() -> void:
 func _rigs() -> void:
 	print("Byggaren")
 	for n in Build.PRESETS:
-		var b := Build.new()
-		var good := true
-		for r in Build.PRESETS[n]:
-			good = good and b.why_not(r[0], Vector3i(r[1], r[2], r[3]), false) == ""
-			b.parts.append({"id": r[0], "at": Vector3i(r[1], r[2], r[3])})
-		ok(good and b.connected(range(b.all_parts().size())).size() == b.all_parts().size(), "mallen %s är byggbar och hänger ihop" % n)
+		var b := Build.preset(n)
+		ok(Build.PRESETS[n].keys().all(func(k): return Build.PRESETS[n][k] in Parts.SLOTS[k]) and b.connected(range(b.all_parts().size())).size() == b.all_parts().size(), "mallen %s är byggbar och hänger ihop" % n)
 	var p := RigStats.of(Build.preset("SNOWPLOW"))
-	var bare := Build.preset("BOX KART")
-	bare.remove_at(Vector3i(1, 0, 1))
-	var q := RigStats.of(bare)
+	var box := Build.preset("BOX KART")
+	var all := range(box.all_parts().size())
+	var q := RigStats.of(box, all.filter(func(i): return Parts.DEFS[box.all_parts()[i].id].kind != "front"))
 	ok(p.ram_avg() > q.ram_avg() + 0.4, "plog ger mycket bättre genombrott än ingen front")
-	var c := Build.preset("BOX KART")
-	c.remove_at(Vector3i(1, 0, 2))
-	ok(c.parts.size() < 7, "tar man bort en bärande balk faller fronten av")
+	var beam: int = box.occupancy()[Vector3i(1, 0, 2)]
+	ok(box.connected(all.filter(func(i): return i != beam)).size() == all.size() - 4, "går den bärande balken av följer fronten och lyktorna med")
+	_choices()
 	var s := PlayerSlot.new()
 	s.build = Build.preset("BOX KART")
 	ok(not s.knows("top"), "stats är dolda före testkörning")
 	s.learn("top")
 	ok(s.knows("top") and not s.knows("brake"), "varje stat låses upp för sig")
-	s.build.place("weight", Vector3i(2, 0, 7))
+	s.build.place("weight", Vector3i(2, 0, 8))
 	ok(not s.knows("top"), "ändrat bygge = dimman tillbaka")
+
+
+func _choices() -> void:
+	var whole := true
+	var saved := true
+	var shown := {}
+	for t in Parts.SLOTS.tire:
+		for f in Parts.SLOTS.front:
+			for m in Parts.SLOTS.seat:
+				for r in Parts.SLOTS.rear:
+					var b := Build.from_list([["mods", t, f, m, r]])
+					var occ := {}
+					var n := 0
+					for q in b.all_parts():
+						for c in Parts.cells(q.id, q.at):
+							occ[c] = true
+							n += 1
+					whole = whole and occ.size() == n and b.connected(range(b.all_parts().size())).size() == b.all_parts().size() and RigStats.of(b).top_speed() > 15.0
+					saved = saved and Build.from_list(JSON.parse_string(JSON.stringify(b.to_list()))).key() == b.key()
+					shown[b.key()] = true
+	ok(whole, "alla kombinationer av däck, front, mittendel och bak går ihop och rullar")
+	ok(saved and shown.size() == 625, "625 olika bilar överlever att sparas och skickas")
+	var odd := []
+	for k in Parts.SLOTS:
+		for id in Parts.SLOTS[k]:
+			var b := Build.preset("BOX KART")
+			b.choose(k, id)
+			var v := RigStats.character(b, k).values()
+			if id != "core" and (v.max() < 0.1 or v.min() > -0.1): # lådan är den neutrala
+				odd.append(id)
+	ok(odd.is_empty(), "varje val är bättre på något och sämre på något %s" % [odd])
+	var b := Build.preset("BOX KART")
+	ok(b.place("booster", Vector3i(2, 0, 8)) and b.place("lamp", Vector3i(2, 1, 7)), "lösa delar går att skruva dit")
+	b.choose("rear", "rear_wing")
+	var hidden := b.parts.size() - b.fixed
+	b.choose("rear", "rear_bare")
+	ok(hidden == 1 and b.parts.size() - b.fixed == 2, "en lös del som inte får plats göms och kommer tillbaka")
+	ok(not b.remove_at(Vector3i(1, 0, 7)) and b.remove_at(Vector3i(2, 0, 8)), "bara lösa delar går att skruva av i rutnätet")
+	var old := Build.from_list([["wheel_big", 0, 0, 1], ["plow", 1, 0, 0], ["booster", 1, 0, 7]])
+	ok(old.mods == {"tire": "wheel_big", "front": "plow", "seat": "core", "rear": "rear_twin"}, "gamla sparade bilar översätts")
+	Build.from_list([["mods", 1, null, "x", []], ["lamp", "a", 1, 1], [], "x", ["core", 0, 0, 0]])
+	Build.from_list(["mods", {}])
 
 
 func _swarm() -> void:
@@ -149,7 +187,7 @@ func _screens() -> void:
 			await get_tree().process_frame
 		if n is Garage:
 			var before := Players.slots[0].build.to_list()
-			for a in ["next", "prev", "high", "low", "up", "ok", "back", "mirror", "preset", "ok"]:
+			for a in ["down", "next", "down", "ok", "down", "prev", "preset", "mode", "next", "prev", "high", "low", "up", "ok", "back", "mirror", "down", "mode", "up", "right"]:
 				Players.menu.emit(Players.slots[0], a)
 			await get_tree().process_frame
 			Players.slots[0].build = Build.from_list(before)

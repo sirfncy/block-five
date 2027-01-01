@@ -1,45 +1,91 @@
 class_name Build
 extends RefCounted
-## En ritning: lista med delar på rutnätet. Motorlådan sitter alltid fast.
+## En ritning: fyra val (däck, front, mittendel, bak) som blir delar på rutnätet, plus lösa
+## extradelar. Mittendelen sitter alltid fast, allt annat kan slås av.
 
 const N6: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
 
+## De fyra valen + eventuella lösa extradelar
 const PRESETS := {
-	"BOX KART": [["wheel_slick", 0, 0, 3], ["wheel_slick", 4, 0, 3], ["wheel_slick", 0, 0, 6], ["wheel_slick", 4, 0, 6],
-		["beam_wide", 1, 0, 2], ["bullbar", 1, 0, 1], ["lamp", 1, 1, 2], ["lamp", 3, 1, 2]],
-	"SNOWPLOW": [["beam", 1, 0, 1], ["beam", 3, 0, 1], ["wheel_big", 0, 0, 1], ["wheel_big", 4, 0, 1], ["wheel_big", 0, 0, 6], ["wheel_big", 4, 0, 6],
-		["plow", 1, 0, 0], ["weight", 2, 0, 2], ["booster", 1, 0, 7], ["booster", 3, 0, 7], ["lamp", 1, 1, 2], ["lamp", 3, 1, 2]],
-	"ROCKET": [["beam_wide", 1, 0, 2], ["axle", 0, 0, 3], ["axle", 4, 0, 3], ["wheel_slick", 0, 0, 2], ["wheel_slick", 4, 0, 2],
-		["wheel_slick", 0, 0, 6], ["wheel_slick", 4, 0, 6], ["wedge", 1, 0, 1], ["booster", 1, 0, 7], ["booster", 2, 0, 7], ["booster", 3, 0, 7],
-		["spoiler", 1, 1, 7], ["lamp", 2, 1, 2]],
-	"HEDGEHOG": [["beam", 1, 0, 1], ["beam", 3, 0, 1], ["wheel_slick", 0, 0, 2], ["wheel_slick", 4, 0, 2], ["wheel_big", 0, 0, 5], ["wheel_big", 4, 0, 5],
-		["spikes", 1, 0, 0], ["bullbar", 1, 1, 1], ["weight", 2, 0, 2], ["booster", 2, 0, 7], ["lamp", 1, 1, 3], ["lamp", 3, 1, 3]],
+	"BOX KART": {"tire": "wheel_slick", "front": "bullbar", "seat": "core", "rear": "rear_bare"},
+	"SNOWPLOW": {"tire": "wheel_big", "front": "plow", "seat": "seat_tub", "rear": "rear_v8"},
+	"ROCKET": {"tire": "wheel_slick", "front": "wedge", "seat": "seat_racer", "rear": "rear_twin"},
+	"HEDGEHOG": {"tire": "wheel_stud", "front": "spikes", "seat": "seat_cage", "rear": "rear_spikes"},
+	"SALE": {"tire": "wheel_small", "front": "mattress", "seat": "seat_cart", "rear": "rear_twin"},
+	"STAGECOACH": {"tire": "wheel_wood", "front": "bullbar", "seat": "core", "rear": "rear_wing"},
 }
 
-var parts: Array[Dictionary] = [] ## {id, at}
+var mods := {} ## val -> del-id
+var extra: Array[Dictionary] = [] ## lösa delar spelaren satt dit, {id, at}
+var parts: Array[Dictionary] = [] ## allt utom mittendelen: valens delar först, sedan de lösa som får plats
+var fixed := 0 ## så många av delarna hör till valen
 
 
 static func preset(name_: String) -> Build:
 	var b := Build.new()
-	for r in PRESETS[name_]:
-		b.parts.append({"id": r[0], "at": Vector3i(r[1], r[2], r[3])})
+	b.mods = PRESETS[name_].duplicate()
+	b.compose()
 	return b
 
 
+## Listan kan komma från en sparfil eller en annan dator, så allt kontrolleras.
 static func from_list(list: Array) -> Build:
 	var b := Build.new()
-	for r in list:
-		if r is Array and r.size() == 4 and Parts.DEFS.has(r[0]) and r[0] != "core":
-			b.place(r[0], Vector3i(int(r[1]), int(r[2]), int(r[3])), false)
-	b.prune()
+	b.mods = PRESETS["BOX KART"].duplicate()
+	var rows := list
+	if list and list[0] is Array and list[0].size() == 5 and list[0][0] is String and list[0][0] == "mods":
+		var k := Parts.SLOTS.keys()
+		for i in 4:
+			if list[0][i + 1] is String and list[0][i + 1] in Parts.SLOTS[k[i]]:
+				b.mods[k[i]] = list[0][i + 1]
+		rows = list.slice(1)
+	else: # bygge från före 0.7: behåll däck, front och bakdel så gott det går
+		rows = []
+		for r in list:
+			if not (r is Array and r.size() == 4 and r[0] is String):
+				continue
+			for k in ["tire", "front"]:
+				if r[0] in Parts.SLOTS[k]:
+					b.mods[k] = r[0]
+			if r[0] in ["booster", "spoiler"]:
+				b.mods.rear = {"booster": "rear_twin", "spoiler": "rear_wing"}[r[0]]
+	for r in rows:
+		if r is Array and r.size() == 4 and r[0] is String and r[0] in Parts.ORDER and range(1, 4).all(func(i): return r[i] is float or r[i] is int):
+			b.extra.append({"id": r[0], "at": Vector3i(int(r[1]), int(r[2]), int(r[3]))})
+	b.compose()
 	return b
 
 
 func to_list() -> Array:
-	var out := []
-	for q in parts:
+	var out := [["mods"] + Parts.SLOTS.keys().map(func(k): return mods[k])]
+	for q in parts.slice(fixed):
 		out.append([q.id, q.at.x, q.at.y, q.at.z])
 	return out
+
+
+func choose(slot: String, id: String) -> void:
+	mods[slot] = id
+	compose()
+
+
+## Gör delar av valen. Lösa delar som inte får plats göms men minns till nästa val.
+func compose() -> void:
+	parts.clear()
+	var long: bool = Parts.DEFS[mods.tire].size.z > 1
+	for at in [Vector3i(0, 0, 2 if long else 3), Vector3i(4, 0, 2 if long else 3), Vector3i(0, 0, 6), Vector3i(4, 0, 6)]:
+		parts.append({"id": mods.tire, "at": at})
+	for q in [["beam_wide", 1, 0, 2], [mods.front, 1, 0, 1], ["lamp", 1, 1, 2], ["lamp", 3, 1, 2], [mods.rear, 1, 0, 7]]:
+		parts.append({"id": q[0], "at": Vector3i(q[1], q[2], q[3])})
+	fixed = parts.size()
+	var left := extra.duplicate()
+	var more := true
+	while more: # en del kan behöva en annan att sitta fast i
+		more = false
+		for e in left.duplicate():
+			if why_not(e.id, e.at) == "":
+				parts.append(e)
+				left.erase(e)
+				more = true
 
 
 func key() -> String:
@@ -51,7 +97,7 @@ func key() -> String:
 
 
 func all_parts() -> Array[Dictionary]:
-	var a: Array[Dictionary] = [{"id": "core", "at": Parts.CORE_AT}]
+	var a: Array[Dictionary] = [{"id": mods.get("seat", "core"), "at": Parts.CORE_AT}]
 	a.append_array(parts)
 	return a
 
@@ -92,15 +138,17 @@ func place(id: String, at: Vector3i, need_contact := true) -> bool:
 	if why_not(id, at, need_contact) != "":
 		return false
 	parts.append({"id": id, "at": at})
+	extra = parts.slice(fixed)
 	return true
 
 
 func remove_at(c: Vector3i) -> bool:
 	var i: int = occupancy().get(c, 0)
-	if i == 0: # motorlådan eller tomt
+	if i <= fixed: # tomt, mittendelen eller något som hör till valen
 		return false
 	parts.remove_at(i - 1)
 	prune()
+	extra = parts.slice(fixed)
 	return true
 
 

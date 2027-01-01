@@ -41,8 +41,29 @@ func _ready() -> void:
 			get_tree().quit()
 			return
 		main.garage()
-		await wait(0.5)
+		await wait(1.3)
 		await shot("2_garage")
+		if Quality.arg("only") == "garage":
+			for k in ["front", "mitten", "bak"]:
+				Players.menu.emit(Players.kb, "down")
+				for j in (2 if k == "mitten" else 1):
+					Players.menu.emit(Players.kb, "right")
+				await wait(1.3)
+				await shot("2_garage_" + k)
+			Players.menu.emit(Players.kb, "mode")
+			await wait(1.3)
+			await shot("2_garage_extra")
+			for i in range(1, 4):
+				Players.set_source(i, "phone")
+				Players.slots[i].connected = true
+			main.garage()
+			for i in range(1, 4):
+				for j in i:
+					Players.menu.emit(Players.slots[i], "down")
+			await wait(1.5)
+			await shot("2_garage_fyra")
+			get_tree().quit()
+			return
 		for i in 4:
 			Players.set_source(i, "bot")
 		main.spray()

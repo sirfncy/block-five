@@ -104,6 +104,24 @@ func _ready() -> void:
 		cam.position = Vector3(0, 5.5, 13)
 		cam.look_at(Vector3(0, 0.2, 0.3))
 		await shoot("parts")
+	elif Quality.arg("what") == "mods": # alla val, ett per bil
+		for k in Parts.SLOTS:
+			var row: Array[Node] = []
+			for j in 5:
+				var b := Build.preset("BOX KART")
+				b.choose(k, Parts.SLOTS[k][j])
+				var v := CarVisual.new()
+				add_child(v)
+				v.setup(b, Brand.SPRAY[j], 0.85)
+				v.position = Vector3((j - 2) * 2.15, -v.settle(b), 0)
+				v.rotation.y = {"rear": -0.55, "tire": 1.05 + PI * 0.5}.get(k, PI - 0.6)
+				row.append(v)
+			cam.fov = 30
+			cam.position = Vector3(0, 3.2, 12.5)
+			cam.look_at(Vector3(0, 0.45, 0))
+			await shoot("val_" + k)
+			for v in row:
+				v.queue_free()
 	elif Quality.arg("what") == "props":
 		var i := 0
 		for id in Props.list():
@@ -122,13 +140,13 @@ func _ready() -> void:
 		for k in Build.PRESETS:
 			var v := CarVisual.new()
 			add_child(v)
-			v.setup(Build.preset(k), Brand.SPRAY[i], 1.0)
+			v.setup(Build.preset(k), Brand.SPRAY[i % 5], 1.0)
 			v.blood(0.75 if i == 3 else (0.35 if i == 1 else 0.0))
 			v.position = Vector3(0, 0.12, 0)
 			v.visible = false
 			i += 1
-		for j in 4:
-			var v: Node3D = get_child(get_child_count() - 4 + j)
+		for j in Build.PRESETS.size():
+			var v: Node3D = get_child(get_child_count() - Build.PRESETS.size() + j)
 			v.visible = true
 			cam.position = Vector3(-3.6, 1.9, -5.4)
 			cam.look_at(Vector3(0, 0.45, 0))
