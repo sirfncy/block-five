@@ -125,6 +125,14 @@ func toast(s: String) -> void:
 	_toast_t = 2.4
 
 
+## En sprängning i närheten: k = 0..1.
+func blast(k: float) -> void:
+	_shake = minf(1.3, _shake + k * 1.25)
+	_punch = maxf(_punch, k * 0.8)
+	if k > 0.4:
+		Phones.haptic(slot.index, "hit", k)
+
+
 func _on_bump(k: float) -> void:
 	_shake = minf(1.0, _shake + k * 0.8)
 	_punch = maxf(_punch, k)
@@ -291,9 +299,10 @@ func _draw_hud() -> void:
 		_text(Vector2(0, z.y * 0.24), _toast, int(26 * u), Color(Brand.SPRAY[0], minf(1.0, _toast_t)), HORIZONTAL_ALIGNMENT_CENTER, z.x)
 	var big: String = race.big_text(car)
 	if big != "":
+		var by := z.y * (0.37 if race.time < 0.0 and not race.test_mode else 0.52) # nedräkningen får inte skymma föraren
 		var bw2 := maxf((110.0 + 52.0 * big.length()) * u, 330.0 * u)
-		Gore.stroke(_hud, Rect2(z.x * 0.5 - bw2 * 0.5, z.y * 0.52 - 98 * u, bw2, 124 * u), big.length())
-		_text(Vector2(0, z.y * 0.52), big, int(110 * u), Brand.CHALK, HORIZONTAL_ALIGNMENT_CENTER, z.x)
+		Gore.stroke(_hud, Rect2(z.x * 0.5 - bw2 * 0.5, by - 98 * u, bw2, 124 * u), big.length())
+		_text(Vector2(0, by), big, int(110 * u), Brand.CHALK, HORIZONTAL_ALIGNMENT_CENTER, z.x)
 
 
 func _bar(p: Vector2, name_: String, v: float, u: float) -> void:

@@ -38,4 +38,6 @@ ok(st.mean(zd) < 1.5 and st.mean(parts) < 0.3, "zombies och tappade delar stämm
 last = max(set(d["host"]["t"]) & set(d["a"]["t"]), key=float)
 b = [d[r]["t"][last]["broken"] for r in ("host", "a")]
 ok(abs(b[0] - b[1]) <= 1 and b[0] > 0, f"samma trasiga stolpar och skyltar hos värd och klient {b}")
+b = [d[r]["t"][last]["booms"] for r in ("host", "a")]
+ok(abs(b[0] - b[1]) <= 1 and min(b) >= 4, f"samma sprängfat har smällt hos värd och klient {b}")
 sys.exit(bool(bad))

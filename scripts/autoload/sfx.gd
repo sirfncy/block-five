@@ -9,6 +9,7 @@ const SETS := {
 	"squish": ["squish_1.wav", "squish_2.wav"],
 	"crush": ["crush.wav"],
 	"backfire": ["backfire_1.wav", "backfire_2.wav"],
+	"boom": ["boom_1.wav", "boom_2.wav"],
 	"thunder": ["thunder_1.wav", "thunder_2.wav"],
 	"spray": ["spray.wav"],
 	"beep": ["beep.wav"],

@@ -247,6 +247,26 @@ func _touch(z: Dictionary, c: Car) -> void:
 		Sfx.play("zombie_attack", 0.8)
 
 
+## Sprängning: alla inom räckhåll slits iväg. Ger antalet.
+func blast(at: Vector3, r: float) -> int:
+	var n := 0
+	for z in _z:
+		var d: Vector3 = z.p - at
+		if z.st != WALK or d.length() > r:
+			continue
+		n += 1
+		d.y = 0.0
+		var k := 1.0 - d.length() / r
+		z.v = d.normalized() * (4.0 + 12.0 * k) + Vector3.UP * (4.0 + 7.0 * k)
+		_launch(z, z.v)
+		z.gore = 1.0
+		fx.blood(z.p + Vector3.UP * 0.8, z.v * 0.7, 18)
+		killed += 1
+	if n:
+		Sfx.play("squish", 1.0, 0.8)
+	return n
+
+
 func _launch(z: Dictionary, car_vel: Vector3) -> void:
 	z.dead = z.gen
 	z.st = FLY

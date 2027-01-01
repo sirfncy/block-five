@@ -4,13 +4,15 @@ extends RefCounted
 
 var car: Car
 var skill := 1.0
+var hazards: Hazards
 var _base := 0.0
 var _stuck := 0.0
 var _back := 0.0
 
 
-func _init(c: Car) -> void:
+func _init(c: Car, h: Hazards = null) -> void:
 	car = c
+	hazards = h
 	skill = randf_range(0.9, 1.04)
 	_base = randf_range(-2.4, 2.4)
 
@@ -48,6 +50,8 @@ func think(dt: float, front: FrontZombies) -> void:
 					var zl := t.project(z.p).y
 					if absf(zl - lat) < 1.8:
 						lat = clampf(zl + (2.4 if lat >= zl else -2.4), -5.0, 5.0)
+	if hazards:
+		lat = hazards.steer_clear(car.track_s, lat, v)
 	s.steer = clampf(_aim(5.0 + v * 0.5, lat) * 2.6, -1.0, 1.0)
 	var vc := sqrt(maxf(car.stats.mu, 0.3) * 9.81 * (TrackPath.RADIUS + 5.0)) * 0.93 * skill
 	var need := 0.0

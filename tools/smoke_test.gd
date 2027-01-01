@@ -1,6 +1,6 @@
 extends Node
 ## Röktest utan fönster:  tools/smoke_test.sh
-## Delar: --part=rules (regler, bygge, svärm, QR-server) eller --part=race (helt lopp).
+## Delar: --part=rules (regler, bygge, svärm, QR-server) eller --part=race (helt lopp) eller --part=hazards (ramper och sprängfat).
 
 var fails := 0
 var checks := 0
@@ -25,6 +25,8 @@ func _ready() -> void:
 		await _screens()
 	if part in ["", "race"]:
 		await _race(Quality.arg("diff") if Quality.arg("diff") else "Dusk")
+	if part in ["", "hazards"]:
+		await _hazards()
 	print("\n%d kontroller, %d fel" % [checks, fails])
 	print("RÖKTEST " + ("GODKÄNT" if fails == 0 else "UNDERKÄNT"))
 	get_tree().quit(mini(fails, 1))
@@ -242,3 +244,94 @@ func _race(diff: String) -> void:
 	for v in r.views:
 		ok(v.locked == v.car.out, "%s vy låst = %s" % [v.slot.label(), v.locked])
 	r.queue_free()
+
+
+## Ramperna och faten med riktig fysik: sex mallar i olika fart.
+func _hazards() -> void:
+	print("Ramper och sprängfat")
+	for i in 4:
+		Players.set_source(i, "bot")
+	var ui := Control.new()
+	ui.size = Vector2(1600, 900)
+	add_child(ui)
+	var air := {}
+	var bad := []
+	var names := Build.PRESETS.keys()
+	for round_ in 2:
+		for i in 4:
+			Players.slots[i].build = Build.preset(names[(round_ * 3 + i) % names.size()])
+		var r := Race.new()
+		add_child(r)
+		r.setup(false, ui)
+		r.bots.clear()
+		r.time = 1.0
+		await get_tree().physics_frame
+		r.front.spawning = false
+		var bombs := r.hazards._b # ramperna provas för sig, utan fat i landningen
+		r.hazards._b = []
+		for sp in [7.0, 13.0, 20.0]:
+			for i in 4: # en bil per ramp, i tur och ordning
+				var c := r.cars[i]
+				var ramp: Vector2 = Hazards.RAMPS[i % 3]
+				r.swarm.front_s = -400.0
+				r.swarm.running = false
+				for o in r.cars:
+					o.place(20.0 + 6.0 * o.slot.index, -5.0)
+				c.place(ramp.x - 9.0, ramp.y)
+				c.caught = 0.0
+				c.stuck = 0.0
+				var n := c.alive.size()
+				var peak := [0.0]
+				var f := func(t: float) -> void: peak[0] = maxf(peak[0], t)
+				c.landed.connect(f)
+				c.slot.steer = 0.0
+				c.linear_velocity = -c.global_basis.z * sp
+				var from := c.progress
+				for k in 60 * 3:
+					c.slot.gas = 1.0 if c.speed < sp else 0.0
+					c.linear_velocity = c.linear_velocity if c.grounded == 0 or k > 30 else c.linear_velocity.normalized() * maxf(c.linear_velocity.length(), sp * 0.95)
+					await get_tree().physics_frame
+				c.landed.disconnect(f)
+				air[sp] = maxf(air.get(sp, 0.0), peak[0])
+				if c.progress - from < 14.0 or c.global_basis.y.y < 0.5 or n - c.alive.size() > 1:
+					bad.append("%s %d m/s: %.0f m, upp %.1f, tappade %d" % [names[(round_ * 3 + i) % names.size()], sp, c.progress - from, c.global_basis.y.y, n - c.alive.size()])
+		r.hazards._b = bombs
+		print("     lufttid %s" % [air])
+		if round_ == 1:
+			for q in [[20.0, 0], [13.0, 2], [5.0, 5]]:
+				var c := r.cars[0]
+				var b: Vector2 = Hazards.BOMBS[q[1]]
+				for o in r.cars:
+					o.place(20.0 + 6.0 * o.slot.index + 200.0, -5.0)
+				c.place(b.x - 7.0, b.y)
+				var n := c.alive.size()
+				var was := r.hazards.booms
+				r.front.spawn(b.x - 2.0, b.y - 2.5)
+				c.linear_velocity = -c.global_basis.z * float(q[0])
+				var gap := 0.0
+				var high := 0.0
+				for k in 60 * 3:
+					c.slot.gas = 1.0 if c.speed < q[0] else 0.0
+					var had := r.hazards.booms
+					await get_tree().physics_frame
+					if r.hazards.booms > had and gap == 0.0:
+						gap = c.global_position.distance_to(track_point(r, b))
+					high = maxf(high, c.global_position.y)
+				print("     fat i %d m/s: smällar %d, avstånd %.1f m, kast %.1f m, tappade delar %d, dödade %d" % [q[0], r.hazards.booms - was, gap, high, n - c.alive.size(), r.front.killed])
+				ok(r.hazards.booms > was, "fatet smäller i %d m/s" % q[0])
+			r.swarm.running = true
+			r.swarm.front_s = Hazards.BOMBS[10].x - 2.0
+			var f0 := r.swarm.front_s
+			r.hazards.light(10, Vector3.ZERO)
+			for k in 40:
+				await get_tree().physics_frame
+			ok(r.swarm.front_s < f0 - 5.0, "en smäll kastar svärmen bakåt (%.1f m)" % (f0 - r.swarm.front_s))
+		r.queue_free()
+		await get_tree().process_frame
+	ok(bad.is_empty(), "alla kommer över ramperna på hjulen %s" % [bad])
+	ok(air[20.0] > 0.6 and air[7.0] < air[20.0], "fart ger längre hopp")
+	ui.queue_free()
+
+
+func track_point(r: Race, b: Vector2) -> Vector3:
+	return r.track.point(b.x, b.y)

@@ -21,7 +21,7 @@ func _ready() -> void:
 	add_child(main)
 	await wait(0.4)
 	var r: Race
-	if not Quality.arg("only") in ["hero", "solo", "crush"]:
+	if not Quality.arg("only") in ["hero", "solo", "crush", "boom"]:
 		Players.set_source(1, "bot")
 		await wait(0.2)
 		await shot("1_lobby")
@@ -69,7 +69,7 @@ func _ready() -> void:
 		main.spray()
 		await wait(1.9)
 		await shot("3_spray")
-	if not Quality.arg("only") in ["hero", "solo"]:
+	if not Quality.arg("only") in ["hero", "solo", "boom"]:
 		for i in 4:
 			Players.set_source(i, "bot")
 		main.race(false)
@@ -108,6 +108,57 @@ func _ready() -> void:
 		main._race.cars[0].crush()
 		await wait(3.6)
 		await shot("6b_krossad_solo")
+		get_tree().quit()
+		return
+	if Quality.arg("only") == "boom":
+		r = main._race
+		var c := r.cars[0]
+		r.swarm.front_s = c.progress - 60.0
+		var go := func(at: Vector2, back: float, sp: float) -> void:
+			c.place(at.x - back, at.y)
+			c.linear_velocity = -c.global_basis.z * sp
+			for k in 6:
+				r.front.spawn(at.x + 1.0 + k * 0.7, at.y + [-2.5, 2.2, -1.6, 3.0, -3.4, 1.0][k])
+			r.views[0].snap()
+		go.call(Hazards.RAMPS[1], 22.0, 17.0)
+		await wait(1.5)
+		await shot("10_ramp")
+		r.bots.clear()
+		c.slot.clear_input()
+		go.call(Hazards.BOMBS[3], 15.0, 2.0)
+		await wait(1.5)
+		for q in [["lugnt", -1], ["första smällen", 5], ["andra smällen", 3]]: # bildtid: hackar det när det smäller?
+			if q[1] >= 0:
+				go.call(Hazards.BOMBS[q[1]], 12.0, 2.0)
+				await wait(1.0)
+				r.hazards.light(q[1], Vector3.ZERO, c, 0.05)
+			var ms: Array[float] = []
+			var last := Time.get_ticks_usec()
+			for k in 70:
+				await get_tree().process_frame
+				var now := Time.get_ticks_usec()
+				ms.append((now - last) / 1000.0)
+				last = now
+			ms.sort()
+			print("BILDTID %s: median %.1f ms, värsta %.1f / %.1f / %.1f ms" % [q[0], ms[35], ms[69], ms[68], ms[67]])
+		go.call(Hazards.BOMBS[3], 15.0, 2.0)
+		await wait(0.5)
+		r.hazards.light(3, Vector3.ZERO, c, 0.05)
+		for k in 5:
+			await wait([0.1, 0.06, 0.16, 0.45, 1.6][k])
+			await shot("11_small_%d" % k)
+		go.call(Hazards.BOMBS[13], 1.5, 5.0)
+		r.hazards.light(13, Vector3.ZERO, c, 0.05)
+		await wait(0.5)
+		await shot("12_kast")
+		c.place(Hazards.BOMBS[10].x - 30.0, 0.0)
+		c.linear_velocity = Vector3.ZERO
+		r.swarm.front_s = Hazards.BOMBS[10].x - 3.0
+		r.views[0].snap()
+		await wait(0.3)
+		r.hazards.light(10, Vector3.ZERO, c, 0.05)
+		await wait(0.4)
+		await shot("13_svarm")
 		get_tree().quit()
 		return
 	# affischbild: bakåtvy med svärmen i hasorna, utan mätare

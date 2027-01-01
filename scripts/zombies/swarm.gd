@@ -27,6 +27,9 @@ var _lat := PackedFloat32Array()
 var _seed := PackedFloat32Array()
 var _pull := PackedFloat32Array()
 var _n := 0
+var last_blast := 0 ## så många tog den senaste sprängningen
+var _blow := {} ## index -> [plats, fart, tid]
+var _shown := PackedVector3Array() ## var de ritades senast
 var _depth := 0.0
 
 
@@ -45,6 +48,9 @@ func _fill() -> void:
 	_lat.resize(_n)
 	_seed.resize(_n)
 	_pull.resize(_n)
+	_blow.clear()
+	_shown.resize(_n)
+	_shown.fill(Vector3(0, -99, 0))
 	for i in _n:
 		_off[i] = pow(randf(), 1.35) * _depth # tätast längst fram
 		_lat[i] = randf_range(-8.6, 8.6)
@@ -115,8 +121,52 @@ func _press(c: Car, dt: float) -> void:
 		c.caught = maxf(0.0, c.caught - dt * 0.35)
 
 
+## Sprängfat: de närmaste flyger, och hela vågen kommer av sig.
+func blast(at: Vector3, r: float) -> void:
+	last_blast = 0
+	if not running:
+		return
+	for i in _n:
+		var d := _shown[i] - at
+		d.y = 0.0
+		if d.length() < r and not _blow.has(i):
+			last_blast += 1
+			var k := 1.0 - d.length() / r
+			_blow[i] = [_shown[i], d.normalized() * (3.0 + 11.0 * k * (0.6 + 0.4 * _seed[i])) + Vector3.UP * (3.0 + 8.0 * k), 0.0]
+	var s := track.project(at).x
+	var near := track.delta(s, fposmod(front_s, track.length))
+	if near > -14.0 and near < 7.0:
+		speed = 0.0
+		if not _net: # värden flyttar fronten för alla
+			front_s -= 13.0
+
+
 func gap_to(c: Car) -> float:
 	return c.progress - front_s
+
+
+func _throw(i: int, dt: float, zr: ZombieRenderer) -> void:
+	var b: Array = _blow[i]
+	b[2] += dt
+	var v: Vector3 = b[1]
+	if b[0].y > 0.0 or v.y > 0.0:
+		v.y -= 15.0 * dt
+		b[0] += v * dt
+		if b[0].y <= 0.0:
+			b[0].y = 0.0
+			v = Vector3.ZERO
+			b[1] = v
+			b.append(0)
+		b[1] = v
+	if b[2] > 3.5: # kommer tillbaka långt bak i hopen
+		_blow.erase(i)
+		_off[i] = randf_range(0.7, 1.0) * _depth
+		return
+	var sd := _seed[i]
+	var turn: float = minf(b[2] * (5.0 + sd * 5.0), 20.0) if b.size() < 4 else 0.0
+	var rot := Basis(Vector3.UP, sd * 40.0) * Basis(Vector3.RIGHT, turn if b.size() < 4 else PI * 0.5 * (1.0 if sd > 0.5 else -1.0))
+	var o: Vector3 = b[0] + Vector3.UP * (0.8 if b.size() < 4 else 0.18)
+	zr.add(ZombieRenderer.pick(sd), Transform3D(rot.scaled(Vector3.ONE * (0.88 + sd * 0.3)), o - rot * Vector3(0, 0.8, 0)), ZombieRenderer.ATTACK, sd * 7.0 + b[2], sd, 1.0)
 
 
 func draw(dt: float, zr: ZombieRenderer, cars: Array[Car]) -> void:
@@ -131,7 +181,11 @@ func draw(dt: float, zr: ZombieRenderer, cars: Array[Car]) -> void:
 	var moving := clampf(speed / 9.0, 0.0, 1.0)
 	var now := Time.get_ticks_msec() * 0.001
 	var smooth := speed * (Engine.get_physics_interpolation_fraction() - 1.0) / Engine.physics_ticks_per_second
+	for i in _blow.keys():
+		_throw(i, dt, zr)
 	for i in _n:
+		if _blow.has(i):
+			continue
 		var sd := _seed[i]
 		var wob := sin(now * (0.7 + sd) + sd * 40.0)
 		var s := front_s + smooth - _off[i] + wob * 1.6
@@ -160,6 +214,7 @@ func draw(dt: float, zr: ZombieRenderer, cars: Array[Car]) -> void:
 		if sd > 0.95 and clip != ZombieRenderer.ATTACK:
 			clip = ZombieRenderer.CRAWL
 		var p := track.point(s, lat)
+		_shown[i] = p
 		var d := track.dir(s)
 		var yaw := atan2(-d.x, -d.z) + wob * 0.25
 		var sc := 0.88 + sd * 0.3

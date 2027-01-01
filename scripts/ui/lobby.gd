@@ -75,7 +75,7 @@ func _ready() -> void:
 	_ver = Brand.label("VERSION " + Boot.title(Boot.current), 20, Brand.CHALK)
 	_at(_ver, 0.79, 0.952, 0.98, 0.985)
 	if Boot.current.get("notes"):
-		var news := Brand.label("NEW: " + str(Boot.current.notes), 18, Color("ded6ca"))
+		var news := Brand.label("NEW: " + _short(str(Boot.current.notes)), 18, Color("ded6ca"))
 		news.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		news.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		_at(news, 0.79, 0.76, 0.97, 0.935)
@@ -91,6 +91,17 @@ func _ready() -> void:
 	_start.grab_focus()
 	Phones.set_screen("lobby")
 	Sfx.music("menu_100")
+
+
+## Hela meningar, så många som får plats ovanför versionsnumret.
+static func _short(s: String) -> String:
+	var out := ""
+	for m in s.split(". ", false):
+		var more: String = out + (" " if out else "") + m.trim_suffix(".") + "."
+		if more.length() > 185:
+			break
+		out = more
+	return out if out else s.left(180) + "…"
 
 
 func _process(dt: float) -> void:

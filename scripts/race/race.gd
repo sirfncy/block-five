@@ -15,6 +15,7 @@ var track := TrackPath.new()
 var world: BlockWorld
 var fx: Fx
 var road: Roadside
+var hazards: Hazards
 var swarm: Swarm
 var front: FrontZombies
 var zr: ZombieRenderer
@@ -58,6 +59,9 @@ func setup(test: bool, ui: Node, zombies := 0) -> void:
 	var list := Players.active()
 	if test:
 		list = list.filter(func(s): return s.human() and s.local())
+	hazards = Hazards.new()
+	add_child(hazards)
+	hazards.setup(self)
 	for i in list.size():
 		var c := Car.new()
 		c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
@@ -68,7 +72,7 @@ func setup(test: bool, ui: Node, zombies := 0) -> void:
 		_learn[c] = {"gas": 0.0, "from": 0.0, "g": 0.0}
 		c.bumped.connect(func(k: float) -> void: if test_mode and k > 0.22 and c.zombies_hit == 0 or k > 0.45: _learned(c, "tough"))
 		if list[i].source == "bot" or (AUTOPILOT and list[i].local()):
-			bots.append(BotDriver.new(c))
+			bots.append(BotDriver.new(c, hazards))
 	split = SplitScreen.new()
 	ui.add_child(split)
 	for c in cars: # online får bara den här datorns spelare en ruta
@@ -85,6 +89,10 @@ func setup(test: bool, ui: Node, zombies := 0) -> void:
 	for c in cars:
 		c.views = views.size()
 		c.looks()
+		c.landed.connect(func(t: float) -> void:
+			for v in views:
+				if v.car == c and t > 0.55 and not c.out:
+					v.toast("AIR TIME %.1f S" % t))
 	Phones.set_screen("race")
 	Sfx.music("race_165" if not test else "menu_100")
 	if test:
@@ -138,6 +146,7 @@ func _physics_process(dt: float) -> void:
 		b.think(dt, front)
 	swarm.step(dt, cars)
 	front.step(dt, cars, swarm.front_s)
+	hazards.step(dt, cars)
 	for c in cars:
 		if c.out or c.puppet:
 			continue

@@ -23,6 +23,7 @@ func setup(r: Race) -> void:
 		_wire(c)
 	r.front.launched.connect(func(id: int, gen: int, z: Dictionary, v: Vector3): Net.send_event("zfly", [id, gen, z.p, z.v, z.w, z.gore, v]))
 	r.front.vanished.connect(func(id: int, gen: int): Net.send_event("zgone", [id, gen]))
+	r.hazards.hit.connect(func(k: int, v: Vector3): Net.send_event("boom", [k, v]))
 	r.road.smashed.connect(func(k: int, v: Vector3): Net.send_event("smash", [k, v]))
 
 
@@ -51,7 +52,7 @@ func adopt(s: PlayerSlot) -> void:
 			c.gravity_scale = 1.0
 			if not c.out:
 				c.controls_on = race.time >= 0.0 and not c.done()
-			race.bots.append(BotDriver.new(c))
+			race.bots.append(BotDriver.new(c, race.hazards))
 
 
 func step() -> void:
@@ -199,7 +200,7 @@ func car(i: int) -> Car:
 
 ## true = giltig, värden skickar vidare till övriga.
 func event(kind: String, d: Array, from: int) -> bool:
-	var need := {"part": 3, "crush": 1, "zfly": 7, "zgone": 2, "smash": 2}
+	var need := {"part": 3, "crush": 1, "zfly": 7, "zgone": 2, "smash": 2, "boom": 2}
 	if not need.has(kind) or d.size() != need[kind]:
 		return false
 	if kind in ["part", "crush"]:
@@ -221,6 +222,8 @@ func event(kind: String, d: Array, from: int) -> bool:
 	if not d[0] is int:
 		return false
 	match kind:
+		"boom":
+			return _vec(d[1]) and race.hazards.net_hit(d[0], d[1])
 		"zfly":
 			if not (d[1] is int and _vec(d[2]) and _vec(d[3]) and _vec(d[4]) and _vec(d[6])):
 				return false

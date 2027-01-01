@@ -6,6 +6,7 @@ extends RigidBody3D
 signal bumped(strength: float) ## 0..1, till skärmskak och telefonernas kantblink
 signal part_lost(part_name: String)
 signal crushed
+signal landed(air: float) ## sekunder i luften
 signal dropped(lost: Array, vel: Vector3) ## index i all_parts(), till nätverket
 
 const HUB_UP := 0.35
@@ -65,6 +66,8 @@ var _bump_cd := 0.0
 var _flip_t := 0.0
 var _latch_t := 0.0
 var _lat_g := 0.0
+var _air := 0.0
+var _tumble := 0.0 ## nyss sprängd: ingen hjälp i luften
 var _drags := false ## kedjorna på taggsvansen släpar i marken
 var top_seen := 0.0
 var _shapes: Array[CollisionShape3D] = []
@@ -423,6 +426,17 @@ func _drive(dt: float) -> void:
 		_roll(i, w.r, vp.dot(wf), dt)
 		if front:
 			node.rotation.y = -ang
+	_tumble = maxf(0.0, _tumble - dt)
+	if grounded == 0 and global_position.y > 0.25:
+		_air += dt
+		if _tumble <= 0.0 and not out and b.y.y > 0.2: # håll hjulen nedåt i hoppet
+			apply_torque((b.y.cross(Vector3.UP) * 9.0 - (angular_velocity - b.y * angular_velocity.dot(b.y)) * 3.0) * inertia.x)
+	elif grounded >= 2:
+		if _air > 0.3:
+			bumped.emit(clampf(_air * 0.45, 0.15, 0.6))
+			Sfx.play("thud", clampf(_air, 0.3, 1.0), 0.7)
+			landed.emit(_air)
+		_air = 0.0
 	_lat_g = lat_sum / maxf(mass * RigStats.G, 1.0)
 	var flat := Vector3(v.x, 0, v.z)
 	apply_central_force(-flat * flat.length() * stats.drag - flat * mass * 0.012)
@@ -536,6 +550,32 @@ func impact(local_at: Vector3, dv: float, sharp := 1.0) -> void:
 	Sfx.play("metal", clampf(dv / 12.0, 0.15, 1.0), 0.8)
 	if dv > 7.0:
 		Sfx.play("thud", 0.9, 0.7)
+
+
+## Sprängning. Bara den dator som kör bilen räknar.
+func blast(at: Vector3, r: float) -> void:
+	if puppet:
+		return
+	var d := global_position + Vector3.UP * 0.3 - at
+	var k := 1.0 - d.length() / r
+	if k <= 0.0:
+		return
+	var flat := Vector3(d.x, 0, d.z).normalized()
+	_tumble = 1.3 * k
+	apply_central_impulse((flat * 8.0 * k + Vector3.UP * 8.5 * k * k) * mass)
+	apply_torque_impulse(Vector3.UP.cross(flat) * inertia.x * 4.5 * k * k)
+	if out:
+		return
+	latched = 0 # de som hängde där gör det inte längre
+	caught *= 1.0 - k
+	var l := global_transform.affine_inverse() * (at - Vector3.UP * 0.2)
+	impact(l, 12.0 * k - 1.0)
+	radiator = maxf(0.0, radiator - 30.0 * k * k)
+	var a := build.all_parts()
+	var by_near := alive.filter(func(i): return i > 0)
+	by_near.sort_custom(func(i: int, j: int) -> bool: return Parts.center(a[i].id, a[i].at).distance_squared_to(l) < Parts.center(a[j].id, a[j].at).distance_squared_to(l))
+	for i in by_near.slice(0, 3):
+		_hurt(i, 85.0 * k * k)
 
 
 func _hurt(i: int, dmg: float) -> void:

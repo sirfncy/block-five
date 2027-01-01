@@ -107,12 +107,20 @@ func _ready() -> void:
 	await _done()
 
 
+var _lit := false
+
+
 func _sample(r: Race) -> void:
+	if role == "a" and r.time > 4.0 and not _lit: # klienten tänder två fat, de ska smälla hos alla
+		_lit = true
+		for k in [5, 13]:
+			r.hazards.light(k, Vector3(3, 0, 0))
+			r.hazards.hit.emit(k, Vector3(3, 0, 0))
 	var d := {}
 	for c in r.cars:
 		var p := c.global_position
 		d[str(c.slot.index)] = [p.x, p.y, p.z, c.progress, c.alive.size(), int(c.puppet), c.speed, int(c.out)]
-	samples.t["%.2f" % (floorf(r.time * 4.0) / 4.0)] = {"time": r.time, "cars": d, "front": r.swarm.front_s, "z": r.front.walkers().size(), "broken": r.road.broken, "killed": r.front.killed}
+	samples.t["%.2f" % (floorf(r.time * 4.0) / 4.0)] = {"time": r.time, "cars": d, "front": r.swarm.front_s, "z": r.front.walkers().size(), "broken": r.road.broken, "booms": r.hazards.booms, "killed": r.front.killed}
 
 
 func _save() -> void:

@@ -6,10 +6,11 @@ run() { "$GODOT" --headless "${@:2}" >"$T/$1.log" 2>&1; echo $? >"$T/$1.code"; }
 run regler --path . res://tools/smoke_test.tscn -- --part=rules --profile=draft_mac &
 run lopp-mac --fixed-fps 60 --path . res://tools/smoke_test.tscn -- --part=race --seed=3 --profile=mac_60fps --no-server=1 &
 run lopp-pc --fixed-fps 60 --path . res://tools/smoke_test.tscn -- --part=race --seed=4 --profile=pc_ultra --no-server=1 &
+run hinder --fixed-fps 60 --path . res://tools/smoke_test.tscn -- --part=hazards --profile=mac_60fps --no-server=1 &
 run kvalitet --path . res://tools/quality_test.tscn -- --gpu-ms=4 --no-server=1 &
 wait
 BAD=0
-for n in regler lopp-mac lopp-pc kvalitet; do
+for n in regler lopp-mac lopp-pc hinder kvalitet; do
   echo "=== $n"
   grep -E "^  |^[A-ZÅÄÖ][a-zåäö]|^KVALITETSPROV|kontroller" "$T/$n.log" | grep -vE "Godot Engine|^ +at:"
   # skräp som städas vid avslut är ofarligt, allt annat är fel
