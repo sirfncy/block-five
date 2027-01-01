@@ -166,7 +166,7 @@ func _escape() -> void:
 		_pause = ColorRect.new()
 		_pause.color = Color(Brand.ASPHALT, 0.86)
 		_pause.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		var l := Brand.label(("LÄMNA?" if Net.online() else "PAUS") + "\n\nENTER = FORTSÄTT\nESC = AVSLUTA", 48)
+		var l := Brand.label(("LEAVE?" if Net.online() else "PAUSED") + "\n\nENTER = CONTINUE\nESC = QUIT", 48)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -189,7 +189,7 @@ func _start_bench() -> void:
 		_bench_len = maxf(8.0, float(Quality.arg("bench-time")))
 	for i in 4:
 		Players.set_source(i, "bot")
-	Players.difficulty = "Mardröm"
+	Players.difficulty = "Nightmare"
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	race(false)
@@ -218,8 +218,8 @@ func _process(dt: float) -> void:
 	var avg := 1000.0 * a.size() / sum
 	var low := 1000.0 / a[int(a.size() * 0.99)]
 	var ok := avg >= 60.0 and low >= 50.0
-	var txt := "BLOCK FIVE BENCH\nprofil: %s\nskärm: %s\ngrafikkort: %s\nsnitt: %.0f FPS\n1%% lägsta: %.0f FPS\nresultat: %s\n" % [
-		Quality.active, DisplayServer.window_get_size(), RenderingServer.get_video_adapter_name(), avg, low, "GODKÄNT" if ok else "UNDER MÅLET"]
+	var txt := "BLOCK FIVE BENCH\nprofile: %s\nscreen: %s\ngraphics card: %s\naverage: %.0f FPS\n1%% low: %.0f FPS\nresult: %s\n" % [
+		Quality.active, DisplayServer.window_get_size(), RenderingServer.get_video_adapter_name(), avg, low, "PASSED" if ok else "BELOW TARGET"]
 	print(txt)
 	var f := FileAccess.open("user://bench_result.txt", FileAccess.WRITE)
 	if f:

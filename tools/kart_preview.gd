@@ -73,8 +73,8 @@ func _ready() -> void:
 		add_child(ws)
 		var v := CarVisual.new()
 		add_child(v)
-		v.setup(Build.preset("LÅDBIL"), Brand.SPRAY[0], 1.0)
-		ws.position.y = v.settle(Build.preset("LÅDBIL"))
+		v.setup(Build.preset("BOX KART"), Brand.SPRAY[0], 1.0)
+		ws.position.y = v.settle(Build.preset("BOX KART"))
 		cam.fov = 38
 		cam.position = Vector3(3.4, 1.7, 4.8)
 		cam.look_at(Vector3(0, 0.3, -0.4))
@@ -176,11 +176,11 @@ func _street() -> void:
 	var base := Transform3D(track.basis_at(78.0), track.point(78.0, -2.0))
 	var car := CarVisual.new()
 	add_child(car)
-	car.setup(Build.preset("LÅDBIL"), Brand.SPRAY[0], 1.0)
+	car.setup(Build.preset("BOX KART"), Brand.SPRAY[0], 1.0)
 	car.mat.set_shader_parameter("wet", 0.8)
 	car.blood(0.3)
 	car.global_transform = base
-	car.position.y = car.settle(Build.preset("LÅDBIL"))
+	car.position.y = car.settle(Build.preset("BOX KART"))
 	var zr := ZombieRenderer.new()
 	add_child(zr)
 	var draw := func() -> void:

@@ -77,4 +77,4 @@ func _process(_dt: float) -> void:
 		_gone = true
 		all_ready.emit()
 	elif mine_ready:
-		_wait.text = "VÄNTAR PÅ " + ", ".join(left.map(func(s): return s.label())) if left else "VÄRDEN STARTAR…"
+		_wait.text = "WAITING FOR " + ", ".join(left.map(func(s): return s.label())) if left else "THE HOST IS STARTING…"

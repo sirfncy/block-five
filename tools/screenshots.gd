@@ -109,4 +109,11 @@ func _ready() -> void:
 	main.results(main._race.results())
 	await wait(0.4)
 	await shot("9_resultat")
+	var four := []
+	for i in 4:
+		Players.slots[i].build = Build.preset(Build.PRESETS.keys()[i])
+		four.append({"slot": Players.slots[i], "done": i < 2, "time": 161.4 + i * 7.3, "lap": 5 - i, "hits": [14, 31, 1, 9][i], "lost": [0, 2, 7, 1][i], "progress": 2565.0 - i * 400.0})
+	main.results(four)
+	await wait(0.6)
+	await shot("9b_resultat4")
 	get_tree().quit()

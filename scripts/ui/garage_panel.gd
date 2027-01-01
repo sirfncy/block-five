@@ -5,7 +5,7 @@ extends Control
 signal wants_test
 signal ready_changed
 
-const CATS := {"wheel": "HJUL", "axle": "CHASSI", "beam": "CHASSI", "front": "FRONT", "weight": "VIKT", "engine": "MOTOR", "spoiler": "SPOILER", "lamp": "LYKTA"}
+const CATS := {"wheel": "WHEELS", "axle": "CHASSI", "beam": "CHASSI", "front": "FRONT", "weight": "WEIGHT", "engine": "ENGINE", "spoiler": "SPOILER", "lamp": "LIGHTS"}
 
 var slot: PlayerSlot
 var ready_ := false
@@ -123,12 +123,12 @@ func act(a: String) -> void:
 		"next": _part = posmod(_part + 1, Parts.ORDER.size())
 		"mirror":
 			_mirror = not _mirror
-			say("SPEGLING " + ("PÅ" if _mirror else "AV"))
+			say("MIRROR " + ("ON" if _mirror else "OFF"))
 		"preset":
 			slot.preset = (slot.preset + 1) % Build.PRESETS.size()
 			var n: String = Build.PRESETS.keys()[slot.preset]
 			slot.build = Build.preset(n)
-			say("MALL: " + n)
+			say("TEMPLATE: " + n)
 			_stage.show_car(slot.build, slot.color(), 0.0)
 		"ok": _place()
 		"back": _remove()
@@ -147,7 +147,7 @@ func act(a: String) -> void:
 
 func _drivable() -> bool:
 	if slot.build.wheel_count() < 3:
-		say("MINST TRE HJUL, TACK")
+		say("AT LEAST THREE WHEELS, PLEASE")
 		return false
 	return true
 
@@ -184,10 +184,10 @@ func _remove() -> void:
 	if n > 0:
 		Sfx.play("thud", 0.5)
 		if n > 2:
-			say("%d DELAR FÖLL AV" % n)
+			say("%d PARTS FELL OFF" % n)
 		_stage.show_car(slot.build, slot.color(), 0.0)
 	else:
-		say("INGET ATT TA BORT HÄR")
+		say("NOTHING TO REMOVE HERE")
 
 
 ## Mus (P1): peka på rutnätet, vänsterklick sätter dit, högerklick tar bort, hjul byter del.
@@ -270,16 +270,16 @@ func _draw_hud() -> void:
 				_hud.draw_rect(Rect2(x + w * i / 12.0, y + 7 * u, w / 24.0, 7 * u), Color("454a52"))
 		y += 38 * u
 	if not rep.keys().all(func(k): return slot.knows(k)):
-		_tx(Vector2(x, y), "TESTKÖR FÖR ATT SE SIFFRORNA", 14 * u, Brand.SPRAY[1], HORIZONTAL_ALIGNMENT_RIGHT, w)
+		_tx(Vector2(x, y), "TEST DRIVE TO SEE THE NUMBERS", 14 * u, Brand.SPRAY[1], HORIZONTAL_ALIGNMENT_RIGHT, w)
 	if _msg_t > 0.0:
 		_tx(Vector2(0, z.y * 0.68), _msg, 26 * u, Brand.SPRAY[1], HORIZONTAL_ALIGNMENT_CENTER, z.x)
 	if ready_:
 		Gore.stroke(_hud, Rect2(z.x * 0.5 - 190 * u, z.y * 0.8 - 74 * u, 380 * u, 98 * u), 3)
-		_tx(Vector2(0, z.y * 0.8), "KLAR", 70 * u, Brand.CHALK, HORIZONTAL_ALIGNMENT_CENTER, z.x)
+		_tx(Vector2(0, z.y * 0.8), "READY", 70 * u, Brand.CHALK, HORIZONTAL_ALIGNMENT_CENTER, z.x)
 	elif slot.source == "keyboard":
-		_tx(Vector2(20, z.y - 46 * u), "WASD FLYTTA    R/F HÖJD    Q/E BYT DEL    MELLANSLAG SÄTT DIT    X TA BORT    MUS FUNKAR OCKSÅ", 15 * u, Brand.DIM)
-		_tx(Vector2(20, z.y - 22 * u), "M SPEGLA    P MALL    T TESTKÖR    ENTER KLAR", 15 * u, Brand.CHALK)
+		_tx(Vector2(20, z.y - 46 * u), "WASD MOVE    R/F HEIGHT    Q/E CHANGE PART    SPACE PLACE    X REMOVE    MOUSE WORKS TOO", 15 * u, Brand.DIM)
+		_tx(Vector2(20, z.y - 22 * u), "M MIRROR    P TEMPLATE    T TEST DRIVE    ENTER READY", 15 * u, Brand.CHALK)
 	elif slot.source == "gamepad":
-		_tx(Vector2(20, z.y - 22 * u), "A SÄTT DIT   B TA BORT   LB/RB DEL   L3/R3 HÖJD   Y MALL   BACK TESTKÖR   START KLAR", 15 * u, Brand.DIM)
+		_tx(Vector2(20, z.y - 22 * u), "A PLACE   B REMOVE   LB/RB PART   L3/R3 HEIGHT   Y TEMPLATE   BACK TEST DRIVE   START READY", 15 * u, Brand.DIM)
 	else:
-		_tx(Vector2(20, z.y - 22 * u), "BYGG MED MOBILEN", 15 * u, Brand.DIM)
+		_tx(Vector2(20, z.y - 22 * u), "BUILD WITH YOUR PHONE", 15 * u, Brand.DIM)

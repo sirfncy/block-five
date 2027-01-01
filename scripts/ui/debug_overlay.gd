@@ -49,13 +49,13 @@ func _process(dt: float) -> void:
 	_t = 0.0
 	var o := PackedStringArray()
 	o.append("VERSION      " + Boot.title(Boot.current))
-	o.append("PROFIL       %s" % Quality.active)
-	o.append("FPS          %d   (1%% lägst %d)" % [Engine.get_frames_per_second(), low1()])
-	o.append("FYSIK        %.1f ms" % (Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0))
+	o.append("PROFILE      %s" % Quality.active)
+	o.append("FPS          %d   (1%% low %d)" % [Engine.get_frames_per_second(), low1()])
+	o.append("PHYSICS      %.1f ms" % (Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0))
 	o.append("DRAW CALLS   %d" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	if is_instance_valid(race) and not race.views.is_empty():
 		var v := race.views[0].sub.size
-		o.append("VYER         %d x %dx%d @ %d%%" % [race.views.size(), v.x, v.y, roundi(Quality.scale * 100)])
+		o.append("VIEWS        %d x %dx%d @ %d%%" % [race.views.size(), v.x, v.y, roundi(Quality.scale * 100)])
 		var gpu := 0.0
 		var cpu := 0.0
 		for w in race.views:
@@ -63,27 +63,27 @@ func _process(dt: float) -> void:
 			RenderingServer.viewport_set_measure_render_time(rid, true)
 			gpu += RenderingServer.viewport_get_measured_render_time_gpu(rid)
 			cpu += RenderingServer.viewport_get_measured_render_time_cpu(rid)
-		o.append("RITA ALLA    gpu %s   cpu %.1f ms   (mål < 14)" % ["%.1f ms" % gpu if gpu > 0.0 else "–", cpu])
+		o.append("DRAW ALL     gpu %s   cpu %.1f ms   (target < 14)" % ["%.1f ms" % gpu if gpu > 0.0 else "–", cpu])
 		o.append("DEBRIS       %d / %d" % [race.fx.debris_count(), int(Quality.p.debris_max)])
-		o.append("BLOD / GLAS  %d / %d" % [race.fx.drops.live, race.fx.shards.live])
+		o.append("BLOOD/GLASS  %d / %d" % [race.fx.drops.live, race.fx.shards.live])
 		o.append("FRONT-ZOMB   %d / %d" % [race.front.active, int(Quality.p.front_zombies_max)])
-		o.append("SVÄRM LOD    nära %d  långt %d" % [race.zr.near_count, race.zr.far_count])
-		o.append("SVÄRM FART   %.1f m/s" % race.swarm.speed)
+		o.append("SWARM LOD    near %d  far %d" % [race.zr.near_count, race.zr.far_count])
+		o.append("SWARM SPEED  %.1f m/s" % race.swarm.speed)
 	if Net.online():
 		o.append("")
-		o.append("NÄT          %s   ut %.1f kB/s" % ["värd" if Net.is_host() else "ansluten", Net.bytes_out / 1024.0 / maxf(0.25, (Time.get_ticks_msec() - _net_ms) / 1000.0)])
+		o.append("NET          %s   out %.1f kB/s" % ["host" if Net.is_host() else "ansluten", Net.bytes_out / 1024.0 / maxf(0.25, (Time.get_ticks_msec() - _net_ms) / 1000.0)])
 		Net.bytes_out = 0
 		_net_ms = Time.get_ticks_msec()
 		for id in multiplayer.get_peers():
-			o.append("DATOR %-6d rtt %d ms   tapp %.1f %%" % [id % 100000, Net.rtt(id), Net.loss(id) * 100.0])
+			o.append("PC    %-6d rtt %d ms   loss %.1f %%" % [id % 100000, Net.rtt(id), Net.loss(id) * 100.0])
 	o.append("")
-	o.append("     KÄLLA        RTT   JITTER   DROP")
+	o.append("     SOURCE       RTT   JITTER   DROP")
 	for s in Players.slots:
 		if not s.active():
 			continue
 		var c := Phones.client_for(s.index)
 		if c.is_empty():
-			o.append("%s   %-10s     –        –      –%s" % [s.label(), s.source, "" if s.connected else "  TAPPAD"])
+			o.append("%s   %-10s     –        –      –%s" % [s.label(), s.source, "" if s.connected else "  LOST"])
 		else:
 			o.append("%s   %-8s %4d ms  %4.1f ms  %4.1f %%" % [s.label(), s.source, c.rtt, c.jitter, Phones.drop_rate(c) * 100.0])
 	_l.text = "\n".join(o)

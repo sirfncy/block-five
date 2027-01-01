@@ -15,6 +15,9 @@ var _five: Five
 var _map: MiniMap
 var _hud: Control
 var _shake := 0.0
+var _bob := 0.0
+var _lean := 0.0 ## kameran lutar in i kurvan
+var _punch := 0.0 ## bilden rycker till av en smäll
 var _flash := 0.0
 var _lock_t := 0.0
 var _toast := ""
@@ -124,6 +127,7 @@ func toast(s: String) -> void:
 
 func _on_bump(k: float) -> void:
 	_shake = minf(1.0, _shake + k * 0.8)
+	_punch = maxf(_punch, k)
 	_flash = maxf(_flash, k)
 	if k > 0.2:
 		Phones.haptic(slot.index, "hit", k)
@@ -136,7 +140,7 @@ func _on_bump(k: float) -> void:
 
 
 func _on_lost(n: String) -> void:
-	toast("TAPPADE %s!" % n.to_upper())
+	toast("LOST: %s!" % n.to_upper())
 	_flash = 1.0
 	Phones.haptic(slot.index, "part", 1.0)
 
@@ -219,7 +223,13 @@ func _chase(dt: float) -> void:
 	_look = _look.lerp(t.origin + heading * 4.0 + Vector3.UP * 0.9, 1.0 - exp(-dt * 14.0))
 	if cam.global_position.distance_squared_to(_look) > 0.1:
 		cam.look_at(_look)
-	cam.fov = lerpf(cam.fov, lerpf(68.0, 86.0, k), dt * 4.0)
+	_punch = maxf(0.0, _punch - dt * 4.0)
+	cam.fov = lerpf(cam.fov, lerpf(68.0, 88.0, k) - 7.0 * _punch, 1.0 - exp(-dt * (4.0 + 14.0 * _punch)))
+	_lean = lerpf(_lean, clampf(car.angular_velocity.y * car.speed * 0.0026, -0.05, 0.05), 1.0 - exp(-dt * 5.0))
+	cam.rotate_object_local(Vector3.BACK, _lean)
+	var rough := smoothstep(0.35, 1.0, k) * 0.0011 # vägen känns i hög fart
+	cam.rotate_object_local(Vector3.RIGHT, sin(_bob * 47.0) * rough + sin(_bob * 31.0) * rough)
+	_bob += dt
 	if _shake > 0.0:
 		var a := _shake * _shake * 0.05
 		cam.rotate_object_local(Vector3.RIGHT, randf_range(-a, a))
@@ -257,27 +267,26 @@ func _draw_hud() -> void:
 		Gore.stroke(_hud, r, 0, Color(0.05, 0.045, 0.05, 0.8), true)
 		var beat := 1.0 + 0.35 * close * absf(sin(Time.get_ticks_msec() * 0.001 * lerpf(2.0, 9.0, close)))
 		Gore.stroke(_hud, r, 0, Color(beat, beat, beat), false, 0.04 + 0.96 * close)
-		_text(r.position + Vector2(0, -3 * u), "SVÄRMEN %d M" % maxi(0, roundi(gap)), int(17 * u), Brand.CHALK.lerp(Brand.DANGER, close), HORIZONTAL_ALIGNMENT_CENTER, bw)
 	var danger := maxf(car.caught, car.stuck)
 	if danger > 0.05:
 		var bl := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.02)
-		var msg := "DE HAR DIG! GASA!" if car.caught >= car.stuck else "FASTKÖRD!"
+		var msg := "THEY HAVE YOU! FLOOR IT!" if car.caught >= car.stuck else "STUCK!"
 		_text(Vector2(0, z.y * 0.32), msg, int(38 * u), Brand.DANGER.lerp(Brand.CHALK, bl), HORIZONTAL_ALIGNMENT_CENTER, z.x)
 		var dr := Rect2(z.x * 0.3, z.y * 0.335, z.x * 0.4, 30 * u)
 		Gore.stroke(_hud, dr, 2, Color(0.05, 0.045, 0.05, 0.8), true)
 		Gore.stroke(_hud, dr, 2, Color.WHITE, false, danger)
 	# skick
 	var y := z.y - 22 * u
-	_bar(Vector2(20 * u, y), "KYLARE", car.radiator / 100.0, u)
+	_bar(Vector2(20 * u, y), "ENGINE", car.radiator / 100.0, u)
 	var fi: int = car.stats.front[2].i
 	var fr := 0.0 if fi <= 0 else clampf(car.hp[fi] / float(Parts.DEFS[car.build.all_parts()[fi].id].hp), 0, 1)
 	_bar(Vector2(20 * u, y - 26 * u), "FRONT", fr, u)
 	if car.latched > 0:
-		_text(Vector2(20 * u, y - 52 * u), "%d HÄNGER FAST – RYCK I RATTEN" % car.latched, int(16 * u), Brand.SPRAY[1])
+		_text(Vector2(20 * u, y - 52 * u), "%d HANGING ON – JERK THE WHEEL" % car.latched, int(16 * u), Brand.SPRAY[1])
 	if race.swarm.running and car.lamp_count() == 0:
-		_text(Vector2(20 * u, y - 72 * u), "INGA LYKTOR", int(15 * u), Brand.DIM)
+		_text(Vector2(20 * u, y - 72 * u), "NO LIGHTS", int(15 * u), Brand.DIM)
 	if slot.source == "phone" and not slot.connected:
-		_text(Vector2(0, z.y * 0.2), "TELEFONEN TAPPADE KONTAKTEN – ÅTERANSLUTER", int(22 * u), Brand.SPRAY[1], HORIZONTAL_ALIGNMENT_CENTER, z.x)
+		_text(Vector2(0, z.y * 0.2), "PHONE LOST CONNECTION – RECONNECTING", int(22 * u), Brand.SPRAY[1], HORIZONTAL_ALIGNMENT_CENTER, z.x)
 	if _toast_t > 0.0:
 		_text(Vector2(0, z.y * 0.24), _toast, int(26 * u), Color(Brand.SPRAY[0], minf(1.0, _toast_t)), HORIZONTAL_ALIGNMENT_CENTER, z.x)
 	var big: String = race.big_text(car)
@@ -301,8 +310,8 @@ func _draw_locked(z: Vector2, u: float) -> void:
 	# texten dunkar in: stor och genomskinlig först, sedan på plats
 	var grow := smoothstep(0.0, 1.0, (_lock_t - 0.7) / 0.18)
 	var big := int(84 * u * lerpf(1.7, 1.0, grow))
-	_hud.draw_string(Brand.font(), Vector2(3 * u, z.y * 0.5 + 5 * u), "KROSSAD", HORIZONTAL_ALIGNMENT_CENTER, z.x, big, Color(0, 0, 0, 0.6 * grow))
-	_text(Vector2(0, z.y * 0.5), "KROSSAD", big, Color(Brand.CHALK, grow), HORIZONTAL_ALIGNMENT_CENTER, z.x)
+	_hud.draw_string(Brand.font(), Vector2(3 * u, z.y * 0.5 + 5 * u), "CRUSHED", HORIZONTAL_ALIGNMENT_CENTER, z.x, big, Color(0, 0, 0, 0.6 * grow))
+	_text(Vector2(0, z.y * 0.5), "CRUSHED", big, Color(Brand.CHALK, grow), HORIZONTAL_ALIGNMENT_CENTER, z.x)
 	if grow < 1.0:
 		return
-	_text(Vector2(0, z.y * 0.5 + 52 * u), "%s – VARV %d AV 5 – %d %s MED I FALLET" % [slot.label(), car.lap(), car.zombies_hit, "ZOMBIE" if car.zombies_hit == 1 else "ZOMBIES"], int(20 * u), Brand.CHALK, HORIZONTAL_ALIGNMENT_CENTER, z.x)
+	_text(Vector2(0, z.y * 0.5 + 52 * u), "%s – LAP %d OF 5 – TOOK %d %s DOWN WITH YOU" % [slot.label(), car.lap(), car.zombies_hit, "ZOMBIE" if car.zombies_hit == 1 else "ZOMBIES"], int(20 * u), Brand.CHALK, HORIZONTAL_ALIGNMENT_CENTER, z.x)

@@ -44,8 +44,8 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(func(id: int): if state == HOST: peers[id] = {"joined": false, "loaded": false, "t": Time.get_ticks_msec()})
 	multiplayer.peer_disconnected.connect(_peer_gone)
 	multiplayer.connected_to_server.connect(_say_hello)
-	multiplayer.connection_failed.connect(func(): _drop("FICK INGEN KONTAKT MED VÄRDEN"))
-	multiplayer.server_disconnected.connect(func(): _drop("VÄRDEN AVSLUTADE"))
+	multiplayer.connection_failed.connect(func(): _drop("COULD NOT REACH THE HOST"))
+	multiplayer.server_disconnected.connect(func(): _drop("THE HOST LEFT"))
 
 
 func online() -> bool:
@@ -79,7 +79,7 @@ func host() -> bool:
 			_roster_sig = ""
 			changed.emit()
 			return true
-	internet_msg = "INGEN LEDIG PORT"
+	internet_msg = "NO FREE PORT"
 	changed.emit()
 	return false
 
@@ -89,10 +89,10 @@ func join(text: String) -> String:
 	leave()
 	var a := parse(text)
 	if a.is_empty():
-		return "KODEN STÄMMER INTE – KOLLA ALLA TIO TECKEN"
+		return "WRONG CODE – CHECK ALL TEN CHARACTERS"
 	var p := ENetMultiplayerPeer.new()
 	if p.create_client(a.ip, a.port) != OK:
-		return "KAN INTE ANSLUTA TILL ADRESSEN"
+		return "CANNOT CONNECT TO THAT ADDRESS"
 	multiplayer.multiplayer_peer = p
 	state = JOINING
 	_join_t = 0.0
@@ -191,7 +191,7 @@ func open_internet() -> void:
 	if state != HOST or internet == "working":
 		return
 	internet = "working"
-	internet_msg = "FRÅGAR ROUTERN…"
+	internet_msg = "ASKING THE ROUTER…"
 	changed.emit()
 	_upnp_thread = Thread.new()
 	_upnp_thread.start(_upnp_work.bind(port))
@@ -219,10 +219,10 @@ func _upnp_done(u: UPNP, ext: String, p: int) -> void:
 		_upnp = u
 		internet = "open"
 		internet_code = make_code(ext, p)
-		internet_msg = "ÖPPET FÖR INTERNET"
+		internet_msg = "OPEN TO THE INTERNET"
 	else:
 		internet = "failed"
-		internet_msg = "OPERATÖREN DELAR IP-ADRESS – ANVÄND TAILSCALE" if ext != "" else "ROUTERN SA NEJ – ÖPPNA UDP %d I ROUTERN ELLER ANVÄND TAILSCALE" % p
+		internet_msg = "YOUR PROVIDER SHARES IP ADDRESSES – USE TAILSCALE" if ext != "" else "THE ROUTER SAID NO – OPEN UDP %d IN THE ROUTER OR USE TAILSCALE" % p
 	changed.emit()
 
 
@@ -269,9 +269,9 @@ func _hello(d: Dictionary) -> void:
 	var why := ""
 	var mine := str(Boot.current.get("version"))
 	if str(d.get("version")) != mine:
-		why = "VÄRDEN HAR VERSION %s, DU HAR %s. STARTA OM SPELEN SÅ UPPDATERAS DE." % [mine, str(d.get("version")).left(12)]
+		why = "THE HOST HAS VERSION %s, YOU HAVE %s. RESTART BOTH GAMES TO UPDATE." % [mine, str(d.get("version")).left(12)]
 	elif not phase in ["lobby", "garage", "results"]:
-		why = "LOPPET ÄR IGÅNG – FÖRSÖK IGEN OM EN STUND"
+		why = "RACE IN PROGRESS – TRY AGAIN SOON"
 	var want: Array = d.get("players") if d.get("players") is Array else []
 	var map := {}
 	if why == "":
@@ -284,7 +284,7 @@ func _hello(d: Dictionary) -> void:
 			_take(i, id, e)
 			map[int(_n(e.get("i"), 0, 3))] = i
 		if map.is_empty():
-			why = "SPELET ÄR FULLT"
+			why = "THE GAME IS FULL"
 	if why != "":
 		_reject.rpc_id(id, why)
 		get_tree().create_timer(0.5).timeout.connect(func(): if state == HOST and id in multiplayer.get_peers(): multiplayer.multiplayer_peer.disconnect_peer(id))
@@ -560,7 +560,7 @@ func _process(dt: float) -> void:
 	if state == JOINING:
 		_join_t += dt
 		if _join_t > 8.0:
-			_drop("FICK INGET SVAR – ÄR KODEN RÄTT OCH VÄRDEN IGÅNG?")
+			_drop("NO ANSWER – IS THE CODE RIGHT AND THE HOST RUNNING?")
 		return
 	if not online():
 		return

@@ -20,7 +20,7 @@ const PAD := {
 }
 
 var slots: Array[PlayerSlot] = []
-var difficulty := "Skymning"
+var difficulty := "Dusk"
 var kb: PlayerSlot ## platsen som har tangentbordet
 var _saved := {"rigs": [null, null, null, null], "unlocked": [{}, {}, {}, {}]}
 

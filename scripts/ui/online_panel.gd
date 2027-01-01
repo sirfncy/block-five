@@ -60,22 +60,22 @@ func _row(list: Array) -> void:
 func _code(title: String, code: String, hint: String) -> void:
 	_text(title, 19)
 	var l := Brand.label(code, 64, Brand.SPRAY[1])
-	_row([l, _btn("KOPIERA", func(): DisplayServer.clipboard_set(code))])
+	_row([l, _btn("COPY", func(): DisplayServer.clipboard_set(code))])
 	_text(hint, 17)
 
 
 func _build() -> void:
 	for c in _box.get_children():
 		c.queue_free()
-	_box.add_child(Brand.label("SPELA ONLINE", 58))
+	_box.add_child(Brand.label("PLAY ONLINE", 58))
 	match Net.state:
 		Net.OFF:
-			_text("En av er är värd, de andra ansluter med en kod. Upp till fyra spelare totalt, även flera per dator.", 20, Brand.CHALK)
-			var h := _btn("STARTA SOM VÄRD", func():
+			_text("One of you hosts, the others join with a code. Up to four players in total, even several per computer.", 20, Brand.CHALK)
+			var h := _btn("HOST A GAME", func():
 				_msg = ""
 				Net.host(), true)
 			_box.add_child(h)
-			_text("ELLER SKRIV KODEN DU FÅTT", 19)
+			_text("OR ENTER THE CODE YOU GOT", 19)
 			_field = LineEdit.new()
 			_field.placeholder_text = "XXXXX-XXXXX"
 			_field.custom_minimum_size = Vector2(430, 0)
@@ -83,32 +83,32 @@ func _build() -> void:
 			_field.add_theme_font_override("font", Brand.font())
 			_field.add_theme_font_size_override("font_size", 40)
 			_field.text_submitted.connect(func(_s): _join())
-			_row([_field, _btn("ANSLUT", _join, true)])
+			_row([_field, _btn("JOIN", _join, true)])
 			h.grab_focus.call_deferred()
 		Net.JOINING:
-			_text("ANSLUTER…", 34, Brand.SPRAY[1])
-			_box.add_child(_btn("AVBRYT", Net.leave))
+			_text("CONNECTING…", 34, Brand.SPRAY[1])
+			_box.add_child(_btn("CANCEL", Net.leave))
 		Net.HOST:
-			_code("KOD PÅ SAMMA NÄTVERK", Net.code, "Koden innehåller den här datorns adress, dela den bara med dem du vill spela med.")
+			_code("CODE ON THE SAME NETWORK", Net.code, "The code contains this computer's address. Only share it with people you want to play with.")
 			if Net.tailnet_ip() != "":
-				_text("KOD VIA TAILSCALE: " + Net.make_code(Net.tailnet_ip(), Net.port), 26, Brand.SPRAY[3])
+				_text("CODE VIA TAILSCALE: " + Net.make_code(Net.tailnet_ip(), Net.port), 26, Brand.SPRAY[3])
 			if Net.internet == "open":
-				_code("KOD ÖVER INTERNET", Net.internet_code, Net.internet_msg)
+				_code("CODE OVER THE INTERNET", Net.internet_code, Net.internet_msg)
 			else:
 				if Net.internet != "":
 					_text(Net.internet_msg, 20, Brand.SPRAY[1] if Net.internet == "working" else Brand.DANGER)
 				if Net.internet != "working":
-					_box.add_child(_btn("ÖPPNA FÖR INTERNET", Net.open_internet))
-					_text("Ber din router släppa in spelet (UDP %d) tills du slutar vara värd." % Net.port, 17)
-			_text("%d ANSLUTEN DATOR" % Net.joined() if Net.joined() == 1 else "%d ANSLUTNA DATORER" % Net.joined(), 26, Brand.CHALK)
-			_row([_btn("TILL LOBBYN", close, true), _btn("SLUTA VARA VÄRD", Net.leave)])
+					_box.add_child(_btn("OPEN TO THE INTERNET", Net.open_internet))
+					_text("Asks your router to let the game in (UDP %d) until you stop hosting." % Net.port, 17)
+			_text("%d COMPUTER CONNECTED" % Net.joined() if Net.joined() == 1 else "%d COMPUTERS CONNECTED" % Net.joined(), 26, Brand.CHALK)
+			_row([_btn("TO THE LOBBY", close, true), _btn("STOP HOSTING", Net.leave)])
 		Net.CLIENT:
-			_text("ANSLUTEN. VÄRDEN STARTAR SPELET.", 30, Brand.SPRAY[3])
-			_row([_btn("TILL LOBBYN", close, true), _btn("LÄMNA SPELET", Net.leave)])
+			_text("CONNECTED. THE HOST STARTS THE GAME.", 30, Brand.SPRAY[3])
+			_row([_btn("TO THE LOBBY", close, true), _btn("LEAVE THE GAME", Net.leave)])
 	if _msg != "" and Net.state == Net.OFF:
 		_text(_msg, 24, Brand.DANGER)
 	if Net.state in [Net.OFF, Net.JOINING]:
-		_box.add_child(_btn("TILLBAKA", func():
+		_box.add_child(_btn("BACK", func():
 			if Net.state == Net.JOINING:
 				Net.leave()
 			close()))

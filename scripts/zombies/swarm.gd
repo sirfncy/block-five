@@ -6,9 +6,9 @@ extends Node
 ## OMÖJLIG ATT VARVA: front_s hålls alltid minst (ledaren - ett varv + marginal).
 
 const LEVELS := {
-	"Kvartersvakt": {"speed": 9.0, "lap_gain": 0.5, "surge": 1.5, "grab": 4.2, "leash": 95.0, "grace": 7.0, "front": 0.55},
-	"Skymning": {"speed": 11.5, "lap_gain": 0.8, "surge": 2.5, "grab": 3.0, "leash": 70.0, "grace": 5.0, "front": 1.0},
-	"Mardröm": {"speed": 13.0, "lap_gain": 1.1, "surge": 3.5, "grab": 1.9, "leash": 48.0, "grace": 3.5, "front": 1.6},
+	"Block Watch": {"speed": 9.0, "lap_gain": 0.5, "surge": 1.5, "grab": 4.2, "leash": 95.0, "grace": 7.0, "front": 0.55},
+	"Dusk": {"speed": 11.5, "lap_gain": 0.8, "surge": 2.5, "grab": 3.0, "leash": 70.0, "grace": 5.0, "front": 1.0},
+	"Nightmare": {"speed": 13.0, "lap_gain": 1.1, "surge": 3.5, "grab": 1.9, "leash": 48.0, "grace": 3.5, "front": 1.6},
 }
 const LAP_MARGIN := 60.0
 const START_AT := -46.0

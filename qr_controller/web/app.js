@@ -17,7 +17,7 @@ function mode(m, title, sub) {
 }
 function show() {
   if (!slot) return;
-  if (screenName === "race" && out) mode("out", "KROSSAD", "Din vy är låst. Vänta på resultatet.");
+  if (screenName === "race" && out) mode("out", "CRUSHED", "Your view is locked. Wait for the results.");
   else mode(screenName);
 }
 function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
@@ -36,7 +36,7 @@ function retry() {
   const wait = Math.min(5000, 250 * 2 ** tries) * (0.8 + Math.random() * 0.4);
   tries++;
   $("net").textContent = "–";
-  mode("connect", tries > 1 ? "ÅTERANSLUTER" : "ANSLUTER", tries > 5 ? "Är spelet igång? Samma wifi?" : "");
+  mode("connect", tries > 1 ? "RECONNECTING" : "CONNECTING", tries > 5 ? "Is the game running? Same Wi-Fi?" : "");
   clearTimeout(timer);
   timer = setTimeout(connect, wait);
 }
@@ -47,7 +47,7 @@ function handle(m) {
     tries = 0; slot = m.p; screenName = m.scr; body.style.setProperty("--c", m.c); $("pnum").textContent = "P" + m.p; show();
   }
   else if (m.t === "scr") { screenName = m.v; out = false; $("info").textContent = ""; show(); }
-  else if (m.t === "wait") { tries = 0; slot = 0; mode("wait", m.v, "Du släpps in så fort det finns plats."); }
+  else if (m.t === "wait") { tries = 0; slot = 0; mode("wait", m.v, "You will be let in as soon as there is room."); }
   else if (m.t === "hud") { if (m.s !== undefined) $("info").textContent = m.s; if (m.out && !out) { out = true; show(); } }
   else if (m.t === "fx") flash(m.k, m.v);
 }

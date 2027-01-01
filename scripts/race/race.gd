@@ -4,9 +4,11 @@ extends Node3D
 
 signal ended(results: Array)
 
+var _skid := [0.0, 0.0, 0.0, 0.0]
+
 const TEST_TIME := 60.0
 static var AUTOPILOT := Quality.arg("autopilot") != "" ## bara för test
-const TASKS := {"top": "FULL GAS", "brake": "TVÄRBROMSA", "grip": "KURVA HÅRT", "tough": "KROCKA", "front": "PLÖJ 3 ZOMBIES"}
+const TASKS := {"top": "FULL THROTTLE", "brake": "BRAKE HARD", "grip": "CORNER HARD", "tough": "CRASH", "front": "PLOW 3 ZOMBIES"}
 
 var test_mode := false
 var track := TrackPath.new()
@@ -150,7 +152,7 @@ func _physics_process(dt: float) -> void:
 			if not front.remote:
 				pile_on(c)
 			c.crush()
-			Phones.send_hud(c.slot.index, {"out": true, "s": "KROSSAD"})
+			Phones.send_hud(c.slot.index, {"out": true, "s": "CRUSHED"})
 	_audio(dt)
 	if net:
 		net.step()
@@ -161,7 +163,7 @@ func _physics_process(dt: float) -> void:
 		_phone_t = 0.0
 		for c in cars:
 			if c.slot.source == "phone" and not c.out:
-				Phones.send_hud(c.slot.index, {"s": status_text(c) if test_mode else "VARV %d/5   %s" % [c.lap(), place_text(c)]})
+				Phones.send_hud(c.slot.index, {"s": status_text(c) if test_mode else "LAP %d/5   %s" % [c.lap(), place_text(c)]})
 
 
 func _process(dt: float) -> void:
@@ -208,8 +210,8 @@ func shown_lap(c: Car) -> int:
 
 func place_text(c: Car) -> String:
 	if test_mode:
-		return "TESTKÖRNING"
-	return "%d:A" % (ranking().find(c) + 1) if cars.size() > 1 else ""
+		return "TEST DRIVE"
+	return nth(ranking().find(c) + 1) if cars.size() > 1 else ""
 
 
 func status_text(c: Car) -> String:
@@ -218,10 +220,14 @@ func status_text(c: Car) -> String:
 		for k in TASKS:
 			if not c.slot.knows(k):
 				left.append(TASKS[k])
-		return "KVAR: " + "  ·  ".join(left) if left else "ALLT TESTAT – TILLBAKA TILL GARAGET"
+		return "LEFT: " + "  ·  ".join(left) if left else "ALL TESTED – BACK TO THE GARAGE"
 	if c.done():
-		return "I MÅL  %s" % clock(c.finish_time)
-	return "VARV %d AV 5   %s" % [c.lap(), clock(maxf(time, 0.0))]
+		return "FINISHED  %s" % clock(c.finish_time)
+	return "LAP %d OF 5   %s" % [c.lap(), clock(maxf(time, 0.0))]
+
+
+static func nth(n: int) -> String:
+	return "%d%s" % [n, ["ST", "ND", "RD", "TH"][clampi(n - 1, 0, 3)]]
 
 
 static func clock(t: float) -> String:
@@ -230,15 +236,15 @@ static func clock(t: float) -> String:
 
 func big_text(c: Car) -> String:
 	if test_mode:
-		return "TESTKÖR!" if time < 0.8 else ""
+		return "TEST DRIVE!" if time < 0.8 else ""
 	if waiting:
-		return "VÄNTAR…"
+		return "WAITING…"
 	if time < 0.0:
 		return str(mini(3, int(ceil(-time))))
 	if time < 0.9:
-		return "KÖR!"
+		return "GO!"
 	if c.done():
-		return "%d:A PLATS" % (ranking().find(c) + 1)
+		return nth(ranking().find(c) + 1) + " PLACE"
 	return ""
 
 
@@ -301,6 +307,8 @@ func results() -> Array:
 
 
 func _audio(dt: float) -> void:
+	Sfx.outdoors = true
+	Sfx.rain(0.3)
 	var near := 1e9
 	for i in cars.size():
 		var c := cars[i]
@@ -310,6 +318,9 @@ func _audio(dt: float) -> void:
 			for v in views:
 				far = maxf(far, 1.0 - v.car.global_position.distance_to(c.global_position) / 45.0)
 		Sfx.engine(i, 0.0 if c.out or c.done() else far * (0.16 + 0.2 * c.slot.gas) / sqrt(cars.size()), 0.55 + absf(c.speed) / 19.0 + 0.12 * c.slot.gas)
+		var side := absf(c.linear_velocity.dot(c.global_basis.x))
+		_skid[i] = lerpf(_skid[i], 0.0 if c.out or c.global_position.y > 1.2 else smoothstep(1.4, 6.0, side), 1.0 - exp(-dt * 9.0))
+		Sfx.skid(i, far * 0.34 * _skid[i] / sqrt(cars.size()), 0.8 + side * 0.03)
 		if not c.out and not c.puppet:
 			near = minf(near, swarm.gap_to(c))
 	if swarm.running:

@@ -18,6 +18,7 @@ const SETS := {
 	"zombie_attack": ["zombie_fast.ogg"],
 }
 
+var outdoors := false ## sätts av loppet
 var _streams := {}
 var _voices: Array[AudioStreamPlayer] = []
 var _next := 0
@@ -25,10 +26,31 @@ var _music: AudioStreamPlayer
 var _music_name := ""
 var _horde: AudioStreamPlayer
 var _engines: Array[AudioStreamPlayer] = []
+var _skids: Array[AudioStreamPlayer] = []
+var _rain: AudioStreamPlayer
+
+const STREET := &"Gata" ## allt som låter ute på gatan studsar mellan husen
+const DRY: Array[String] = ["beep", "go", "click", "spray"]
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	AudioServer.add_bus()
+	var b := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(b, STREET)
+	AudioServer.set_bus_send(b, &"Master")
+	var rev := AudioEffectReverb.new()
+	rev.room_size = 0.72
+	rev.damping = 0.55
+	rev.spread = 1.0
+	rev.hipass = 0.25
+	rev.predelay_msec = 45.0
+	rev.dry = 1.0
+	rev.wet = 0.16
+	AudioServer.add_bus_effect(b, rev)
+	var lim := AudioEffectHardLimiter.new() # många smällar samtidigt får inte spraka
+	lim.ceiling_db = -0.5
+	AudioServer.add_bus_effect(0, lim)
 	for k in SETS:
 		var list: Array[AudioStream] = []
 		for f in SETS[k]:
@@ -42,10 +64,19 @@ func _ready() -> void:
 	_horde = _player(-60.0)
 	_horde.stream = _loop(_load("res://assets/sfx/zombie_horde.ogg"))
 	var eng := _loop(_load("res://assets/sfx/engine_loop.wav"))
+	var sk := _loop(_load("res://assets/sfx/skid_loop.wav"))
 	for i in 4:
 		var e := _player(-60.0)
 		e.stream = eng
+		e.bus = STREET
 		_engines.append(e)
+		var s := _player(-60.0)
+		s.stream = sk
+		s.bus = STREET
+		_skids.append(s)
+	_horde.bus = STREET
+	_rain = _player(-60.0)
+	_rain.stream = _loop(_load("res://assets/sfx/rain_loop.wav"))
 
 
 func _load(path: String) -> AudioStream:
@@ -77,6 +108,7 @@ func play(kind: String, loud := 1.0, pitch := 1.0) -> void:
 	var v := _voices[_next]
 	_next = (_next + 1) % VOICES
 	v.stream = list.pick_random()
+	v.bus = STREET if outdoors and not kind in DRY else &"Master"
 	v.volume_db = linear_to_db(clampf(loud, 0.0, 1.5))
 	v.pitch_scale = clampf(pitch * randf_range(0.9, 1.1), 0.2, 3.0)
 	v.play()
@@ -93,6 +125,15 @@ func music(name_: String) -> void:
 			_music.play()
 
 
+func rain(loud: float) -> void:
+	_fade(_rain, loud)
+
+
+func skid(i: int, loud: float, pitch: float) -> void:
+	_skids[i].pitch_scale = clampf(pitch, 0.5, 1.8)
+	_fade(_skids[i], loud)
+
+
 func horde(loud: float) -> void:
 	_fade(_horde, loud)
 
@@ -103,9 +144,12 @@ func engine(i: int, loud: float, pitch: float) -> void:
 
 
 func stop_world() -> void:
+	outdoors = false
 	horde(0.0)
+	rain(0.0)
 	for i in 4:
 		engine(i, 0.0, 1.0)
+		skid(i, 0.0, 1.0)
 
 
 func _fade(a: AudioStreamPlayer, loud: float) -> void:

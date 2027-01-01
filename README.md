@@ -27,9 +27,9 @@ Testar, bygger, uppdaterar [nedladdningssidan](https://sirfncy.github.io/block-f
 Undantag: ändras `project.godot`, `scripts/autoload/boot.gd` eller Godot-versionen behöver alla ladda ner på nytt. Spelet säger till själv. `./tools/update_test.sh` provar hela kedjan utan GitHub.
 
 ## Online
-En spelare trycker **ONLINE** och **STARTA SOM VÄRD**, de andra skriver koden. Det finns ingen central server: värdens dator är servern.
+En spelare trycker **PLAY ONLINE** och **HOST A GAME**, de andra skriver koden. Det finns ingen central server: värdens dator är servern.
 Varje dator kör sin egen bil, så styrningen är alltid direkt. Värden bestämmer över svärmen, zombies och resultatet.
-Över internet: **ÖPPNA FÖR INTERNET** ber routern släppa in UDP 5077. Fungerar inte det, använd [Tailscale](https://tailscale.com) eller öppna porten själv.
+Över internet: **OPEN TO THE INTERNET** ber routern släppa in UDP 5077. Fungerar inte det, använd [Tailscale](https://tailscale.com) eller öppna porten själv.
 Det finns inget fuskskydd. Spela med folk du känner.
 
 ## Var finns vad

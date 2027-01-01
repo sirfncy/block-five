@@ -50,9 +50,9 @@ func progress() -> float:
 
 func text() -> String:
 	match state:
-		"loading": return "HÄMTAR %s  %d %%" % [next.version, clampi(roundi(progress() * 100.0), 0, 100)]
-		"ready": return "STARTA OM: %s" % Boot.title(next)
-		"download": return "NY VERSION: LADDA NER %s" % next.version
+		"loading": return "DOWNLOADING %s  %d %%" % [next.version, clampi(roundi(progress() * 100.0), 0, 100)]
+		"ready": return "RESTART: %s" % Boot.title(next)
+		"download": return "NEW VERSION: DOWNLOAD %s" % next.version
 	return ""
 
 

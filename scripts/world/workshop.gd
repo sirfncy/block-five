@@ -143,7 +143,7 @@ func _back_wall() -> void:
 	gap.emission_energy_multiplier = 3.0
 	_mesh(CarVisual.box(3.0, 0.035, 0.02), gap, Vector3(1.0, 0.02, -5.2))
 	var l := Label3D.new()
-	l.text = "INGEN BROMS"
+	l.text = "NO BRAKES"
 	l.font = Brand.font()
 	l.font_size = 190
 	l.pixel_size = 0.0042

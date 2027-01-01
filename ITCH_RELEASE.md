@@ -12,7 +12,7 @@ Bygg en lådbil av skrot. Provkör den för att få veta vad den går för. Kör
 - Online: en spelare är värd, resten ansluter med en kod
 - Bilar som tappar hjul, plogar och lyktor när de smäller
 - En svärm som inte går att varva. Blir du ikapphunnen är du ute
-- Tre svårigheter: Kvartersvakt, Skymning, Mardröm
+- Tre svårigheter: Block Watch, Dusk, Nightmare
 
 ## Vilken fil?
 | Fil | För | Profil |
@@ -25,7 +25,7 @@ Byt profil i lobbyn eller med F4. Alla i ett onlinespel kan ha olika profil.
 **Windows:** packa upp hela zip-filen och starta `BlockFive.exe`. Visas "Windows skyddade datorn", välj Mer information och Kör ändå. Spelet är inte signerat.
 **Mac:** första gången stoppar macOS spelet. Öppna Systeminställningar, Integritet och säkerhet, och välj Öppna ändå.
 
-**Uppdateringar:** spelet hämtar nya versioner själv i lobbyn. Tryck STARTA OM när knappen visas.
+**Uppdateringar:** spelet hämtar nya versioner själv i lobbyn. Tryck RESTART när knappen visas.
 
 ## Kontroller
 | | Tangentbord | Handkontroll | Mobil |
@@ -39,9 +39,9 @@ Byt profil i lobbyn eller med F4. Alla i ett onlinespel kan ha olika profil.
 **Mobil:** skanna QR-koden i lobbyn. Mobilen måste vara på samma wifi. Ingen app behövs.
 
 ## Spela online
-1. Värden trycker **ONLINE**, **STARTA SOM VÄRD** och skickar koden.
-2. De andra trycker **ONLINE**, skriver koden och trycker **ANSLUT**.
-3. Sitter ni i olika hem trycker värden också på **ÖPPNA FÖR INTERNET**. Klarar inte routern det går det att använda Tailscale eller öppna UDP 5077 i routern.
+1. Värden trycker **ONLINE**, **HOST A GAME** och skickar koden.
+2. De andra trycker **PLAY ONLINE**, skriver koden och trycker **JOIN**.
+3. Sitter ni i olika hem trycker värden också på **OPEN TO THE INTERNET**. Klarar inte routern det går det att använda Tailscale eller öppna UDP 5077 i routern.
 
 Koden innehåller värdens IP-adress. Dela den bara med dem du spelar med. Alla måste ha samma version.
 

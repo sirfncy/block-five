@@ -46,7 +46,7 @@ func _ready() -> void:
 		ok(Players.kb.index > 0 and await until(func(): return Players.slots[0].source == "net", 3), "tangentbordet blev %s, värden är P1" % Players.kb.label())
 	ok(await until(func(): return Players.active().size() == 4, 5), "alla ser fyra platser")
 	if role == "a": # eget bygge och samma färg som värden: ska rättas
-		Players.kb.build = Build.preset("SNÖPLOGEN")
+		Players.kb.build = Build.preset("SNOWPLOW")
 		Players.kb.build.place("spoiler", Vector3i(1, 1, 7))
 	if role == "host":
 		await get_tree().create_timer(0.4).timeout

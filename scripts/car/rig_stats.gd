@@ -116,9 +116,9 @@ func report() -> Dictionary:
 	# farten som är kvar efter en vuxen zombie i 60 km/h
 	var keep := 1.0 - 75.0 / (mass + 75.0) * 2.1 * (1.0 - ram_avg())
 	return {
-		"top": {"name": "TOPPFART", "value": "%d km/h" % roundi(top * 3.6), "bar": clampf((top - 14.0) / 18.0, 0.03, 1.0)},
-		"brake": {"name": "BROMS 60-0", "value": "%.1f m" % brake, "bar": clampf(1.0 - (brake - 9.0) / 12.0, 0.03, 1.0)},
-		"grip": {"name": "KURVGREPP", "value": "%.2f g" % corner, "bar": clampf((corner - 0.6) / 1.1, 0.03, 1.0)},
-		"tough": {"name": "KROCKTÅLIGHET", "value": "%d %%" % roundi(tough * 100), "bar": clampf(tough, 0.03, 1.0)},
-		"front": {"name": "FRONT-GENOMBROTT", "value": "%d %% fart kvar" % roundi(keep * 100), "bar": clampf((keep - 0.6) / 0.4, 0.03, 1.0)},
+		"top": {"name": "TOP SPEED", "value": "%d km/h" % roundi(top * 3.6), "bar": clampf((top - 14.0) / 18.0, 0.03, 1.0)},
+		"brake": {"name": "BRAKES 60-0", "value": "%.1f m" % brake, "bar": clampf(1.0 - (brake - 9.0) / 12.0, 0.03, 1.0)},
+		"grip": {"name": "CORNERING", "value": "%.2f g" % corner, "bar": clampf((corner - 0.6) / 1.1, 0.03, 1.0)},
+		"tough": {"name": "TOUGHNESS", "value": "%d %%" % roundi(tough * 100), "bar": clampf(tough, 0.03, 1.0)},
+		"front": {"name": "FRONT BREAKTHROUGH", "value": "%d %% speed kept" % roundi(keep * 100), "bar": clampf((keep - 0.6) / 0.4, 0.03, 1.0)},
 	}

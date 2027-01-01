@@ -128,7 +128,7 @@ def wheel_big(q):
             fs += [[j * 4 + 3, j * 4, j * 4 + 4, j * 4 + 7] for j in range(k)] + [[0, 1, 2, 3], [k * 4 + c for c in range(4)]]
             q.add(vs, fs, RUBBER, 0)
     for s in (0, math.pi):
-        q.text("TRAKTOR", None, (0, 0, -1), (0, 1, 0), .05, WHITE, th=.004, around=((.172, 0, 0), .275, math.pi / 2 + s))
+        q.text("TRACTOR", None, (0, 0, -1), (0, 1, 0), .05, WHITE, th=.004, around=((.172, 0, 0), .275, math.pi / 2 + s))
 
 
 @part

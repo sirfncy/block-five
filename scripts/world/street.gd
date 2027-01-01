@@ -419,7 +419,7 @@ func _shop_name(xf: Transform3D, rng: RandomNumberGenerator) -> void:
 		m.emission_enabled = true
 		m.emission = c.lightened(0.2)
 		m.emission_energy_multiplier = 0.9
-	_letters(["JÄRNHANDEL", "LIVS", "TOBAK", "FRISÖR", "CYKLAR", "PANTBANK", "KEMTVÄTT", "SKOMAKERI", "BAGERI", "URMAKARE", "RADIO TV"][rng.randi() % 11], 0.27, m, xf)
+	_letters(["HARDWARE", "GROCERY", "TOBACCO", "BARBER", "CYCLES", "PAWN SHOP", "LAUNDRY", "SHOE REPAIR", "BAKERY", "CLOCKMAKER", "RADIO TV"][rng.randi() % 11], 0.27, m, xf)
 
 
 func _awning(xf: Transform3D, rng: RandomNumberGenerator) -> void:
@@ -435,7 +435,7 @@ func _awning(xf: Transform3D, rng: RandomNumberGenerator) -> void:
 
 ## Lysande skylt rakt ut från väggen. Den färgar regnet och speglas i pölarna.
 func _neon(xf: Transform3D, rng: RandomNumberGenerator) -> void:
-	var names := ["BAR", "BIO", "HOTELL", "KIOSK", "GRILL", "PIZZA"]
+	var names := ["BAR", "CINEMA", "HOTEL", "DINER", "GRILL", "PIZZA"]
 	var word: String = names[_signs % names.size()]
 	var c: Color = [Color("ff2a1c"), Color("ffb45c"), Color("ff3a2a"), Color("bfe0ff"), Color("ff7a2a")][_signs % 5]
 	_signs += 1

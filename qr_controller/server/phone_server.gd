@@ -188,7 +188,7 @@ func _assign(c: Dictionary) -> void:
 			Players.set_source(slot, "phone")
 			Players.slots[slot].set_meta("token", c.token)
 	if slot < 0:
-		_send(c, {"t": "wait", "v": "FULLT" if joinable else "LOPP PÅGÅR"})
+		_send(c, {"t": "wait", "v": "FULL" if joinable else "RACE IN PROGRESS"})
 		return
 	c.slot = slot
 	Players.slots[slot].connected = true
@@ -306,7 +306,7 @@ func _reply(tcp: StreamPeerTCP, req: String) -> void:
 	var path := req.get_slice(" ", 1).get_slice("?", 0)
 	var code := "404 Not Found"
 	var type := "text/plain"
-	var body := "Finns inte".to_utf8_buffer()
+	var body := "Not found".to_utf8_buffer()
 	if req.begins_with("GET ") and FILES.has(path): # bara dessa fyra filer går att hämta
 		body = FileAccess.get_file_as_bytes(WEB + FILES[path][0])
 		if path != "/font.ttf" and path != "/title.png":

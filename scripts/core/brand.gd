@@ -11,7 +11,7 @@ const DANGER := Color("ff2218")
 const SPRAY: Array[Color] = [
 	Color("ff5a1f"), Color("e8ff1f"), Color("2f5cff"), Color("3dffb0"), Color("ff2bd1"),
 ]
-const SPRAY_NAMES: Array[String] = ["SIGNALORANGE", "SYRAGUL", "KOBOLT", "MINT", "MAGENTA"]
+const SPRAY_NAMES: Array[String] = ["SIGNAL ORANGE", "ACID YELLOW", "COBALT", "MINT", "MAGENTA"]
 
 const TITLE := "BLOCK FIVE"
 const SUBTITLE := "ZOMBIE RUN"

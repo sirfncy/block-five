@@ -6,7 +6,7 @@ Mål: minst **60 FPS i snitt** och **50 FPS som lägst (1 %)** med fyra vyer i 1
 - [ ] Packa upp hela `block-five-windows.zip`, till exempel på skrivbordet
 - [ ] Starta `BlockFive.exe`. Vid "Windows skyddade datorn": Mer information, Kör ändå
 - [ ] Brandväggsrutan: tillåt **privata nätverk**. Annars når varken mobiler eller andra spelare datorn
-- [ ] Lobbyn visar `PROFIL: PC_60FPS`
+- [ ] Lobbyn visar `GRAPHICS: PC ULTRA` (med separat grafikkort)
 
 ## 2. Prestanda
 - [ ] Stäng spelet och dubbelklicka på `PRESTANDATEST.bat`. Det kör 40 sekunder och öppnar en textfil
@@ -32,12 +32,12 @@ I vanligt spel sänker spelet själv 3D-upplösningen ner till 60 % om det går 
 - [ ] Skanna QR-koden med 2–3 mobiler på samma wifi. Varje mobil får en färg
 - [ ] Tryck F3 i loppet: RTT under 30 ms och inga långa hopp i jitter
 - [ ] Lås en mobil i fem sekunder och lås upp: den tar tillbaka samma bil
-- [ ] Kör ett helt lopp på Mardröm. Bilden hackar inte när svärmen fyller alla vyer
+- [ ] Kör ett helt lopp på Nightmare. Bilden hackar inte när svärmen fyller alla vyer
 
 ## 4. Online
 - [ ] Mac som värd, PC ansluter på samma wifi med koden
 - [ ] PC som värd, Mac ansluter. Går det inte: tillåt UDP 5077 i Windows-brandväggen
-- [ ] Från ett annat hem: värden trycker ÖPPNA FÖR INTERNET
+- [ ] Från ett annat hem: värden trycker OPEN TO THE INTERNET
 - [ ] F3 visar RTT och tapp per dator. Under 100 ms känns bra
 - [ ] Stäng spelet på en dator mitt i loppet: en bot tar över bilen
 
