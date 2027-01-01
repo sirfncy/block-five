@@ -46,6 +46,16 @@ float noise(vec3 q) {
 	return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
 		mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
+// pärlande droppar: xy = lutning, z = täckning. sz = rutor per meter
+vec3 beads(vec2 q, float sz, float seed) {
+	q *= sz;
+	vec2 i = floor(q);
+	vec3 rn = vec3(h(vec3(i, seed)), h(vec3(i, seed + 3.7)), h(vec3(i, seed + 8.1)));
+	vec2 d = fract(q) - 0.5 - (rn.xy - 0.5) * 0.5;
+	float r = mix(0.1, 0.27, rn.z * rn.z) * step(0.38, rn.x);
+	float l = length(d);
+	return vec3(d / max(r, 0.02), 1.0) * (1.0 - smoothstep(r * 0.82, r + 0.001, l)) * step(0.01, r);
+}
 void vertex() {
 	p = VERTEX + part_offset.xyz;
 	ln = NORMAL;
@@ -132,7 +142,15 @@ void fragment() {
 	float cover = edge * stencil * worn * smoothstep(0.02, 0.5, take) * step(0.001, progress);
 	float lum = dot(raw, vec3(0.3, 0.59, 0.11));
 	vec3 lack = spray.rgb * (0.5 + 0.7 * clamp(lum * 1.4, 0.0, 0.55)) * (0.88 + 0.2 * mid);
-	lack = mix(lack, lack * vec3(0.55, 0.47, 0.4), smoothstep(0.5, 0.8, big) * 0.55); // smuts på lacken
+	// riktig färg kastar inte tillbaka allt: djupare ton, solblekt ovanpå, sot och rinnmärken
+	float grey = dot(lack, vec3(0.3, 0.59, 0.11));
+	lack = mix(vec3(grey), lack, 1.0) * 0.88;
+	lack = mix(lack, lack * 1.25 + 0.012, smoothstep(0.55, 0.95, ln.y) * (0.4 + 0.6 * mid));
+	lack = mix(lack, lack * vec3(0.5, 0.42, 0.36), smoothstep(0.48, 0.8, big) * 0.6);
+	float drip = noise(vec3(uv.x * 34.0, uv.y * 2.2, 5.0)) * (1.0 - smoothstep(0.5, 0.9, an.y));
+	lack *= 1.0 - 0.34 * smoothstep(0.55, 0.88, drip);
+	float scuff = smoothstep(0.9, 0.99, noise(vec3(uv * vec2(7.0, 190.0), 3.0)));
+	lack = mix(lack, lack * 1.35 + 0.02, scuff * 0.5);
 	vec3 c = mix(raw, lack, cover);
 	rough = mix(rough, 0.3 + 0.28 * mid + (k == 1 ? 0.18 : 0.0), cover);
 	metal *= 1.0 - cover;
@@ -174,7 +192,30 @@ void fragment() {
 		metal *= 1.0 - bl;
 		bump *= 1.0 - bl * 0.6;
 	}
+	// ---- regn: blöt film, pärlor på släta ytor och rännilar på sidorna
 	rough = mix(rough, rough * 0.45, wet * (1.0 - grime));
+	c *= 1.0 - wet * 0.3 * smoothstep(0.55, 0.9, BASE[k].a) * (1.0 - cover); // trä, tyg och gummi mörknar
+	float px = length(fwidth(uv)); // droppar mindre än en bildpunkt flimrar: tona bort dem
+	float near = wet * (1.0 - smoothstep(0.0022, 0.0055, px));
+	if (near > 0.01 && k != 7 && k != 8) {
+		vec3 dr = beads(uv, 34.0, 1.0);
+		vec3 d2 = beads(uv + 0.37, 71.0, 5.0);
+		dr = mix(d2, dr, dr.z);
+		if (an.y < 0.55) { // rännil: smal våt strimma som slingrar nedåt
+			float lane = uv.x * 15.0 + sin(uv.y * 21.0 + big * 9.0) * 0.16;
+			float id = h(vec3(floor(lane), 2.0, 4.0));
+			float run = fract(uv.y * 0.9 + TIME * (0.12 + 0.2 * id) + id * 7.0);
+			float x = fract(lane) - 0.5;
+			float s = (1.0 - smoothstep(0.05, 0.085, abs(x))) * step(0.62, id) * smoothstep(0.0, 0.08, run) * (1.0 - smoothstep(0.25, 0.75, run));
+			dr = mix(dr, vec3(x * 12.0, 0.0, 1.0), s);
+		}
+		float w = dr.z * near * (1.0 - 0.7 * mud);
+		rough = mix(rough, 0.04, w);
+		metal *= 1.0 - 0.6 * w;
+		c *= 1.0 - 0.28 * w;
+		nm.xy = mix(nm.xy * bump, dr.xy * 0.62, w);
+		bump = 1.0;
+	}
 	ALBEDO = c;
 	ROUGHNESS = clamp(rough, 0.06, 1.0);
 	METALLIC = metal;

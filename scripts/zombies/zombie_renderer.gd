@@ -65,6 +65,7 @@ func _build() -> void:
 			var mi := MultiMeshInstance3D.new()
 			mi.multimesh = mm
 			mi.material_override = mat
+			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 			mi.custom_aabb = AABB(Vector3(-200, -5, -200), Vector3(400, 60, 400))
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (lod == 0 and Quality.p.zombie_shadows) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)

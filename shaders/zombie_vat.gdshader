@@ -51,6 +51,11 @@ void fragment() {
 	c = mix(c * mix(vec3(0.8, 0.88, 0.72), vec3(1.02, 0.95, 0.96), fract(tint * 3.7)) * (1.35 + 0.6 * fract(tint * 5.13)),
 		mix(vec3(g), c, 0.35) * dye * 3.4, cloth);
 
+	// likblek hud: blodet har sjunkit undan, kvar är grågrönt med blålila fläckar
+	float livor = texture(blood_tile, vec2(lp.z - lp.x * 0.6, lp.y) * 0.55 + tint * 5.0).b;
+	vec3 dead = vec3(g) * mix(vec3(0.98, 1.04, 0.86), vec3(0.74, 0.66, 0.84), smoothstep(0.25, 0.75, livor) * 0.8) * 1.15;
+	c = mix(c, dead, (1.0 - cloth) * 0.68 * smoothstep(0.04, 0.12, g));
+
 	// blodet börjar vid munnen, händerna och såren och sprider sig ju blodigare individen är
 	vec3 bt = texture(blood_tile, vec2(lp.x + lp.z * 0.7, -lp.y) * 0.75 + tint * vec2(7.3, 3.1)).rgb;
 	float b = orm.b + (max(bt.r, bt.g) - 0.45) * 0.34 - (1.0 - gore * 0.74);
@@ -63,6 +68,16 @@ void fragment() {
 	NORMAL = normalize(-T * inv * m.x + B * inv * m.y + n0 * mz);
 	ROUGHNESS = mix(orm.g * mix(0.86, 0.9, cloth), mix(mix(0.3, 0.1, thick), mix(0.62, 0.3, thick), cloth), soak);
 	SPECULAR = mix(0.42, 0.3, cloth);
+	float hair = (1.0 - smoothstep(0.02, 0.1, al.a)) * smoothstep(0.13, 0.05, g) * (1.0 - soak); // blött hår, inte lackat trä
+	ALBEDO *= 1.0 - 0.55 * hair;
+	ROUGHNESS = mix(ROUGHNESS, 0.72, hair);
+	SPECULAR *= 1.0 - 0.6 * hair;
+	// regn: blöt hud blänker fläckvis, tyget suger åt sig och blir mörkare uppifrån
+	float film = 1.0 - livor; // samma läsning som fläckarna
+	float skin = (1.0 - cloth) * (1.0 - hair);
+	ROUGHNESS = mix(ROUGHNESS, 0.24, skin * (0.35 + 0.45 * film));
+	SPECULAR = mix(SPECULAR, 0.55, skin);
+	ALBEDO *= 1.0 - 0.3 * cloth * smoothstep(0.7, 1.6, lp.y + film * 0.3);
 	AO = mix(1.0, orm.r, 0.75);
 	AO_LIGHT_AFFECT = 0.25;
 	// regnvått: himlen glider längs konturen så att gestalterna lossnar från mörkret

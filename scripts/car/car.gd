@@ -51,6 +51,7 @@ var _net_delay := 0.0
 
 var _spin := {}
 var _headlight: SpotLight3D
+var _spray: Mist
 var _bump_cd := 0.0
 var _flip_t := 0.0
 var _latch_t := 0.0
@@ -94,9 +95,37 @@ func setup(slot_: PlayerSlot, build_: Build, fx_: Fx, track_: TrackPath) -> void
 	_headlight.light_specular = 0.45
 	_headlight.spot_angle = 34.0
 	_headlight.light_color = Color("fff0cf")
-	_headlight.shadow_enabled = false
+	_headlight.shadow_blur = 1.4
+	_headlight.shadow_bias = 0.06
+	# bilen skymmer inte sina egna lyktor
+	var own := 1 << (9 + slot.index)
+	for m in visual.find_children("*", "GeometryInstance3D", true, false):
+		m.layers = own
+		m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	_headlight.shadow_caster_mask = 0xFFFFF & ~own
+	Quality.changed.connect(_looks)
+	Quality.trimmed.connect(_looks)
+	_looks()
 	add_child(_headlight)
 	_refresh()
+
+
+func _looks() -> void:
+	_headlight.shadow_enabled = Quality.p.headlight_shadows
+	_headlight.light_volumetric_fog_energy = 2.2 if Quality.p.headlight_shadows else 1.0
+	if Quality.p.mist and _spray == null:
+		_spray = Mist.wheels()
+		_spray.position = Vector3(0, 0.12, 1.1)
+		add_child(_spray)
+	if _spray:
+		_spray.visible = Quality.p.mist
+		_spray.emitting = Quality.p.mist
+
+
+## Vattenröken följer farten, och bara när bilen har marken under sig.
+func _process(_dt: float) -> void:
+	if _spray and _spray.visible:
+		_spray.amount_ratio = 0.0 if global_position.y > 1.2 else clampf((linear_velocity.length() - 3.0) / 16.0, 0.0, 1.0)
 
 
 func _refresh() -> void:

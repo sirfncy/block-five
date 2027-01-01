@@ -179,7 +179,8 @@ func _race(diff: String) -> void:
 	var max_gap := -1e9
 	var top := 0.0
 	var t0 := Time.get_ticks_msec()
-	while not done[0] and r.time < 420.0 and Time.get_ticks_msec() - t0 < 100000:
+	# speltiden är kravet. Klocktiden fångar bara en hängning: en upptagen dator får vara långsam
+	while not done[0] and r.time < 420.0 and Time.get_ticks_msec() - t0 < 300000:
 		await get_tree().physics_frame
 		peak_front = maxi(peak_front, r.front.active)
 		peak_debris = maxi(peak_debris, r.fx.debris_count())

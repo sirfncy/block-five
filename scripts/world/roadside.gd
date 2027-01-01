@@ -34,14 +34,19 @@ var _shade: MultiMesh ## markskuggor, samma ordning som _items
 
 
 ## Var gatlyktorna på ytterkanten står (s-läge).
-static func lamp_posts(t: TrackPath) -> Array[float]:
-	var out: Array[float] = []
+## x = läge längs banan, y = sida. Båda sidor, varannan gång, så att få lampor ändå sprids jämnt.
+static func lamp_posts(t: TrackPath) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var late: Array[Vector2] = []
+	var k := 0
 	var s := 9.0
 	while s < t.length - 5.0:
-		if not Street.blocked(t, s, 1.0):
-			out.append(s)
+		for side in ([1.0, -1.0] if k % 2 == 0 else [-1.0, 1.0]):
+			if not Street.blocked(t, s, side):
+				(out if side == (1.0 if k % 2 == 0 else -1.0) else late).append(Vector2(s, side))
+		k += 1
 		s += TYPES.stolpe.every
-	return out
+	return out + late
 
 
 func setup(t: TrackPath, fx_: Fx) -> void:
@@ -90,7 +95,7 @@ func setup(t: TrackPath, fx_: Fx) -> void:
 			for i in xf.size():
 				mm.set_instance_transform(i, xf[i])
 			mi.multimesh = mm
-			mi.layers = 3 # syns även i speglingarna
+			mi.layers = 2 if type == "stolpe" else 3 # 2 = syns i speglingarna. Bara 2: skymmer inte sin egen lampa
 			if d.mass < 10.0:
 				mi.visibility_range_end = 90.0
 			add_child(mi)

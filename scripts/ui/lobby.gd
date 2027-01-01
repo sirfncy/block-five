@@ -146,7 +146,7 @@ func _menu(s: PlayerSlot, a: String) -> void:
 
 func _refresh() -> void:
 	_diff.text = "SVÅRIGHET: " + Players.difficulty.to_upper()
-	_qual.text = "PROFIL: " + Quality.active.to_upper()
+	_qual.text = "PROFIL: " + str(Quality.p.label)
 	_diff.disabled = not Net.rules()
 	_start.text = "STARTA" if Net.rules() else "VÄNTAR PÅ VÄRDEN"
 	_start.disabled = not Net.rules()

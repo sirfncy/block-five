@@ -13,6 +13,8 @@ static var _meshes := {}
 var track: TrackPath
 var fires: Array[OmniLight3D] = []
 var _bulbs: Array[Vector3] = [] ## väggarmaturerna, starkast först
+var _vents: Array[Vector3] = [] ## brunnar som det ryker ur
+var _mist: Array[Mist] = []
 var _bulb_lights: Array[OmniLight3D] = []
 var neon: Array[OmniLight3D] = []
 var _signs := 0
@@ -210,6 +212,8 @@ func _manholes() -> void:
 	while s < track.length - 8.0:
 		var p := track.point(s, _rng.randf_range(-4.0, 4.0))
 		_put("manhole", Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), p + Vector3(0, -0.055, 0)))
+		if _vents.size() * 60.0 < s:
+			_vents.append(p)
 		s += _rng.randf_range(24.0, 38.0)
 
 
@@ -473,7 +477,7 @@ func _make_rain() -> void:
 	mm.use_custom_data = true
 	var q := QuadMesh.new()
 	mm.mesh = q
-	mm.instance_count = 2600
+	mm.instance_count = 4200
 	for i in mm.instance_count:
 		mm.set_instance_transform(i, Transform3D.IDENTITY)
 		mm.set_instance_custom_data(i, Color(_rng.randf(), _rng.randf(), _rng.randf(), _rng.randf()))
@@ -485,10 +489,26 @@ func _make_rain() -> void:
 	_rain.material_override = m
 	_rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_rain.layers = 1
+	_rain.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(_rain)
 
 
+func _emit(m: Mist, at: Vector3) -> void:
+	m.position = at
+	add_child(m)
+	_mist.append(m)
+
+
 func apply_quality() -> void:
+	if Quality.p.mist and _mist.is_empty():
+		for v in _vents:
+			_emit(Mist.steam(), v)
+		for o in fires:
+			_emit(Mist.smoke(), o.position + Vector3.UP * 0.7)
+			_emit(Mist.embers(), o.position)
+	for m in _mist:
+		m.visible = Quality.p.mist
+		m.emitting = Quality.p.mist
 	_rain.multimesh.visible_instance_count = int(Quality.p.rain_drops)
 	_rain.visible = int(Quality.p.rain_drops) > 0
 	for o in fires:
@@ -525,14 +545,14 @@ func probes() -> void:
 		var s := track.length * (i + 0.5) / n
 		var r := ReflectionProbe.new()
 		r.update_mode = ReflectionProbe.UPDATE_ONCE
-		r.size = Vector3(21.0, 40.0, track.length / n + 8.0)
-		r.origin_offset = Vector3(0, -18.0, 0) # öga två meter över marken
+		r.size = Vector3(21.0, 50.0, track.length / n + 8.0)
+		r.origin_offset = Vector3(0, -13.0, 0) # öga två meter över marken. Rutan går ner under gatan, annars tonas den bort just där
 		r.box_projection = not track.is_corner(s)
 		if track.is_corner(s):
-			r.size = Vector3(46, 40, 46)
+			r.size = Vector3(46, 50, 46)
 		r.max_distance = 90.0
 		r.cull_mask = 2
 		r.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 		r.blend_distance = 4.0
-		r.transform = Transform3D(track.basis_at(s), track.point(s) + Vector3.UP * 20.0)
+		r.transform = Transform3D(track.basis_at(s), track.point(s) + Vector3.UP * 15.0)
 		add_child(r)

@@ -141,7 +141,7 @@ func _ready() -> void:
 
 
 func shoot(n: String) -> void:
-	for i in 12:
+	for i in (24 if Quality.p.mist else 12):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://build/shots/%s.png" % n)
@@ -170,5 +170,34 @@ func _street() -> void:
 		cam.fov = v[3]
 		cam.position = track.point(v[1][0], v[1][1]) + Vector3.UP * v[1][2]
 		cam.look_at(track.point(v[2][0], v[2][1]) + Vector3.UP * v[2][2])
+		await shoot(v[0])
+	w.storm.set_process(false)
+	# närbilder i gatans eget ljus: bil, zombier och blixt
+	var base := Transform3D(track.basis_at(78.0), track.point(78.0, -2.0))
+	var car := CarVisual.new()
+	add_child(car)
+	car.setup(Build.preset("LÅDBIL"), Brand.SPRAY[0], 1.0)
+	car.mat.set_shader_parameter("wet", 0.8)
+	car.blood(0.3)
+	car.global_transform = base
+	car.position.y = car.settle(Build.preset("LÅDBIL"))
+	var zr := ZombieRenderer.new()
+	add_child(zr)
+	var draw := func() -> void:
+		zr.begin(PackedVector3Array([cam.global_position]))
+		for m in 8:
+			zr.add(m % 4, base * Transform3D(Basis(Vector3.UP, PI + (m - 3.5) * 0.25), Vector3((m - 3.5) * 0.85, 0, -7.0 - (m % 3))), m % 2, 0.13 * m, 0.13 + m * 0.11, 0.15 + 0.1 * m)
+		zr.flush()
+	for v in [["nara_bil", Vector3(-1.5, 1.15, 2.1), Vector3(0, 0.45, 0), 45], ["nara_fram", Vector3(1.5, 0.95, -2.1), Vector3(0, 0.5, 0), 45],
+			["nara_zombie", Vector3(0.2, 1.5, -3.6), Vector3(0, 1.1, -8), 45], ["blixt", Vector3(0, 1.9, 4.6), Vector3(0, 1.9, -8), 75]]:
+		if Quality.arg("only") != "" and not v[0] in Quality.arg("only").split(","):
+			continue
+		cam.fov = v[3]
+		cam.position = base * v[1]
+		cam.look_at(base * v[2])
+		draw.call()
+		if v[0] == "blixt":
+			w.storm.strike(base * Vector3(-40, 0, -280), 1.0)
+			w.storm.show_at(0.04)
 		await shoot(v[0])
 	get_tree().quit()

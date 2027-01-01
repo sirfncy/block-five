@@ -70,6 +70,8 @@ func _ready() -> void:
 	var hit := false
 	while r.time < 18.0 and not r.ended_flag:
 		await get_tree().physics_frame
+		if not is_instance_valid(r):
+			break
 		if r.time >= _next:
 			_next = floorf(r.time * 4.0) / 4.0 + 0.25
 			_sample(r)
@@ -87,9 +89,8 @@ func _ready() -> void:
 		ok(Players.active().size() == 1 and Players.kb.index == 0, "lämnade, tillbaka till lokalt spel som P1")
 		await _done()
 		return
-	var c := r.cars[Players.kb.index]
-	if not c.out:
-		c.crush()
+	if is_instance_valid(r) and not r.cars[Players.kb.index].out:
+		r.cars[Players.kb.index].crush()
 	ok(await until(func(): return main._screen is Results, 12), "resultatskärm hos alla")
 	samples["broken"] = r.road.broken if is_instance_valid(r) else -1
 	if role == "host":

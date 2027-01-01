@@ -12,6 +12,7 @@ uniform float slab = 0.0; // >0 = plattor (trottoar)
 uniform float lanes = 0.0; // 1 = vägbana: UV.y är meter från mittlinjen
 uniform float wetness = 1.0;
 uniform float rain = 0.0;
+uniform float detail = 0.0; // 1 = djup i sprickor och sten, droppar överallt (kraftig dator)
 varying vec3 wp;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // ringar där dropparna slår ner
@@ -36,6 +37,18 @@ void vertex() {
 }
 void fragment() {
 	vec2 p = wp.xz;
+	float eye = -VERTEX.z;
+	if (detail > 0.5 && eye < 14.0) { // gå in i ytan längs blicken tills vi träffar botten
+		vec3 v = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+		vec2 st = -v.xz / max(v.y, 0.22) * 0.045 * smoothstep(14.0, 7.0, eye) / 8.0;
+		vec2 q = p;
+		for (int i = 0; i < 8; i++) {
+			float deep = textureLod(ground, q / 12.0, 0.0).r * cracks * 0.9 + (1.0 - textureLod(surf_arm, q / tile_m, 1.0).r) * 0.5;
+			if (deep <= float(i) / 8.0) { break; }
+			q += st;
+		}
+		p = q;
+	}
 	vec2 uv = p / tile_m;
 	vec2 uv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / (tile_m * 3.7); // bryter upprepningen
 	vec4 g = texture(ground, p / 12.0);
@@ -83,10 +96,11 @@ void fragment() {
 	float puddle = smoothstep(0.555, 0.615, low + grain * 0.4) * wetness; // stående vatten
 	col *= mix(1.0, 0.5, max(damp, film_));
 	col = mix(col, vec3(0.02, 0.019, 0.017), puddle * 0.55); // grumligt
-	float rough = clamp(arm.g * 1.02, 0.45, 1.0);
-	rough = mix(rough, 0.4, max(tar * 0.8, damp));
+	col *= mix(1.0, 0.62, rain); // blöt sten är mörk
+	float rough = clamp(arm.g * mix(1.02, 0.72, rain), mix(0.45, 0.3, rain), 1.0);
+	rough = mix(rough, mix(0.4, 0.3, rain), max(tar * 0.8, damp));
 	rough = mix(rough, 0.2, film_ * 0.85);
-	rough = mix(rough, 0.025 + 0.05 * smoothstep(5.0, 45.0, dist), puddle);
+	rough = mix(rough, 0.085 + 0.03 * smoothstep(5.0, 45.0, dist), puddle);
 	// skuggan där marken möter husen
 	vec2 a = abs(p);
 	float wall_d = min(max(a.x - walls.x, a.y - walls.y), min(walls.z - a.x, walls.w - a.y));
@@ -102,8 +116,12 @@ void fragment() {
 	vec2 wv = p * 0.23 + vec2(TIME * 0.021, TIME * 0.013);
 	water.xy += (vec2(texture(ground, wv).b, texture(ground, wv.yx + 0.5).b) - 0.5) * 0.035;
 	float near = smoothstep(17.0, 4.0, dist);
-	if (rain * puddle * near > 0.01) {
-		water.xy += rings(p * 3.2, TIME) * 0.13 * rain * near;
+	float hit = max(puddle, film_ * 0.55 * detail);
+	near = mix(near, smoothstep(30.0, 6.0, dist), detail);
+	if (rain * hit * near > 0.01) {
+		vec2 r = rings(p * 3.2, TIME) * 0.13;
+		if (detail > 0.5) { r += rings(p * 5.3 + 2.7, TIME * 1.2) * 0.1; }
+		water.xy += r * rain * near;
 	}
 	NORMAL_MAP = mix(mix(nor, water, film_ * 0.45), water, puddle * 0.97);
 	NORMAL_MAP_DEPTH = 1.35 - damp * 0.3;

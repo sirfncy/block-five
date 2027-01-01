@@ -20,6 +20,7 @@ static func multi(count: int, parent: Node) -> MultiMesh:
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = _mat
+	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = AABB(Vector3(-200, -5, -200), Vector3(400, 60, 400))
 	parent.add_child(mi)

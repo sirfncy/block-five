@@ -1,9 +1,9 @@
 {
-  "_info": "Byt profil i lobbyn, med F4 i spelet, eller med startargumentet  -- --profile=pc_60fps",
+  "_info": "Byt profil i lobbyn, med F4 i spelet, eller med startargumentet  -- --profile=pc_ultra",
   "default_by_platform": {
     "macOS": "mac_60fps",
-    "Windows": "pc_60fps",
-    "Linux": "pc_60fps"
+    "Windows": "pc_ultra",
+    "Linux": "pc_ultra"
   },
   "profiles": {
     "draft_mac": {
@@ -39,7 +39,18 @@
       "zombie_lod_near_m": 16.0,
       "zombie_lod_freeze_m": 45.0,
       "zombie_cull_m": 120.0,
-      "zombie_shadows": false
+      "zombie_shadows": false,
+      "ssao_quality": 1,
+      "ssr_steps": 40,
+      "ssr_half": true,
+      "fog_size": 48,
+      "fog_depth": 48,
+      "lamp_shadows": 0,
+      "point_shadow_size": 0,
+      "mist": false,
+      "detail": 0.0,
+      "anisotropy": 3,
+      "top_scale": 0.6
     },
     "mac_60fps": {
       "label": "MAC 60 FPS",
@@ -74,7 +85,18 @@
       "zombie_lod_near_m": 20.0,
       "zombie_lod_freeze_m": 60.0,
       "zombie_cull_m": 160.0,
-      "zombie_shadows": false
+      "zombie_shadows": false,
+      "ssao_quality": 1,
+      "ssr_steps": 40,
+      "ssr_half": true,
+      "fog_size": 48,
+      "fog_depth": 48,
+      "lamp_shadows": 0,
+      "point_shadow_size": 0,
+      "mist": false,
+      "detail": 0.0,
+      "anisotropy": 3,
+      "top_scale": 1.0
     },
     "pc_60fps": {
       "label": "PC 60 FPS",
@@ -109,7 +131,64 @@
       "zombie_lod_near_m": 30.0,
       "zombie_lod_freeze_m": 80.0,
       "zombie_cull_m": 220.0,
-      "zombie_shadows": true
+      "zombie_shadows": true,
+      "ssao_quality": 1,
+      "ssr_steps": 40,
+      "ssr_half": true,
+      "fog_size": 48,
+      "fog_depth": 48,
+      "lamp_shadows": 0,
+      "point_shadow_size": 0,
+      "mist": false,
+      "detail": 0.0,
+      "anisotropy": 3,
+      "top_scale": 1.0
+    },
+    "pc_ultra": {
+      "label": "PC ULTRA",
+      "viewport_scale": 1.0,
+      "min_scale": 0.67,
+      "max_mpx": 4.0,
+      "msaa": 1,
+      "max_fps": 0,
+      "vsync": true,
+      "shadows": true,
+      "shadow_size": 4096,
+      "shadow_distance": 70.0,
+      "shadow_quality": 2,
+      "glow": true,
+      "fog": true,
+      "ssao": true,
+      "ssil": true,
+      "ssr": true,
+      "volumetric_fog": true,
+      "smaa": true,
+      "street_lights": 40,
+      "rain_drops": 3400,
+      "headlight_shadows": true,
+      "debris_max": 180,
+      "debris_lifetime": 20.0,
+      "blood_drops_max": 700,
+      "blood_decals_max": 700,
+      "glass_max": 320,
+      "swarm_count": 620,
+      "swarm_depth_m": 58.0,
+      "front_zombies_max": 48,
+      "zombie_lod_near_m": 30.0,
+      "zombie_lod_freeze_m": 80.0,
+      "zombie_cull_m": 220.0,
+      "zombie_shadows": true,
+      "ssao_quality": 2,
+      "ssr_steps": 48,
+      "ssr_half": true,
+      "fog_size": 64,
+      "fog_depth": 64,
+      "lamp_shadows": 40,
+      "point_shadow_size": 4096,
+      "mist": true,
+      "detail": 1.0,
+      "anisotropy": 4,
+      "top_scale": 1.4
     }
   }
 }

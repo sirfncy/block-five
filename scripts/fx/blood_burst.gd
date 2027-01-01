@@ -21,6 +21,7 @@ func setup(cap: int) -> void:
 	_mat.shader = preload("res://shaders/blood_burst.gdshader")
 	_mat.set_shader_parameter("splats", preload("res://assets/blood/splats.png"))
 	material_override = _mat
+	gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	custom_aabb = AABB(Vector3(-200, -5, -200), Vector3(400, 60, 400))

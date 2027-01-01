@@ -8,6 +8,7 @@ const SETS := {
 	"glass": ["glass_1.wav", "glass_2.wav"],
 	"squish": ["squish_1.wav", "squish_2.wav"],
 	"crush": ["crush.wav"],
+	"thunder": ["thunder_1.wav", "thunder_2.wav"],
 	"spray": ["spray.wav"],
 	"beep": ["beep.wav"],
 	"go": ["go.wav"],

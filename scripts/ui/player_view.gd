@@ -305,4 +305,4 @@ func _draw_locked(z: Vector2, u: float) -> void:
 	_text(Vector2(0, z.y * 0.5), "KROSSAD", big, Color(Brand.CHALK, grow), HORIZONTAL_ALIGNMENT_CENTER, z.x)
 	if grow < 1.0:
 		return
-	_text(Vector2(0, z.y * 0.5 + 52 * u), "%s – VARV %d AV 5 – %d ZOMBIES MED I FALLET" % [slot.label(), car.lap(), car.zombies_hit], int(20 * u), Brand.CHALK, HORIZONTAL_ALIGNMENT_CENTER, z.x)
+	_text(Vector2(0, z.y * 0.5 + 52 * u), "%s – VARV %d AV 5 – %d %s MED I FALLET" % [slot.label(), car.lap(), car.zombies_hit, "ZOMBIE" if car.zombies_hit == 1 else "ZOMBIES"], int(20 * u), Brand.CHALK, HORIZONTAL_ALIGNMENT_CENTER, z.x)

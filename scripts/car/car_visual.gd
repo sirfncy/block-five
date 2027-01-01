@@ -107,14 +107,10 @@ func _shape(n: Node3D, id: String, at: Vector3i) -> void:
 			glass.mesh = cyl(0.13, 0.13, 0.012, 24)
 			glass.position = Vector3(0, 0, -0.078)
 			glass.rotation = Vector3(PI / 2, 0, 0)
-			var gm := StandardMaterial3D.new()
-			gm.albedo_color = Color("fff3cf")
-			gm.emission_enabled = true
-			gm.emission = Color("ffe9b8")
-			gm.emission_energy_multiplier = 4.0
+			var gm := ShaderMaterial.new()
+			gm.shader = preload("res://shaders/headlamp.gdshader")
 			glass.material_override = gm
 			n.add_child(glass)
-			n.set_meta("glass", gm)
 		_:
 			_add(n, id, o)
 

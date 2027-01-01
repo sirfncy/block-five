@@ -6,8 +6,10 @@ var track: TrackPath
 var sun: DirectionalLight3D
 var env: Environment
 var street: Street
+var storm: Storm
 var gantry5: Array[MeshInstance3D] = [] ## de fem strecken i portalens 5:a
-var _lamps: Array[OmniLight3D] = []
+var _wet: Array[ShaderMaterial] = []
+var _lamps: Array[Light3D] = []
 var _dark: Array[Vector3] = [] ## stolpar som körts ner
 var slots: Array[String] = [] ## alla fotoplatser, används av refs-verktyget
 
@@ -27,7 +29,11 @@ func setup(t: TrackPath) -> void:
 	street.finish()
 	street.probes()
 	Quality.changed.connect(_apply_quality)
+	Quality.trimmed.connect(_effects)
 	_apply_quality()
+	storm = Storm.new()
+	add_child(storm)
+	storm.setup(self)
 
 
 func _mesh(mesh: Mesh, mat: Material, pos: Vector3, parent: Node = self) -> MeshInstance3D:
@@ -62,6 +68,7 @@ func _asphalt(surface: String, tint: Color, slab := 0.0) -> ShaderMaterial:
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("slab", slab)
 	m.set_shader_parameter("rain", 1.0)
+	_wet.append(m)
 	m.set_shader_parameter("ground", Mats.GROUND)
 	m.set_shader_parameter("walls", Vector4(TrackPath.HALF_X - TrackPath.WALL, TrackPath.HALF_Z - TrackPath.WALL, TrackPath.HALF_X + TrackPath.WALL, TrackPath.HALF_Z + TrackPath.WALL))
 	return m
@@ -276,7 +283,7 @@ func _light() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = 0.82
 	env.ambient_light_color = Color("7f8aa8")
-	env.ambient_light_energy = 1.45
+	env.ambient_light_energy = 1.6
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.7
@@ -311,7 +318,19 @@ func _light() -> void:
 	sun.light_angular_distance = 2.0
 	sun.light_volumetric_fog_energy = 0.3
 	sun.shadow_blur = 2.5
+	sun.shadow_normal_bias = 3.0 # annars randiga fönster när blixten lyser
+	sun.directional_shadow_pancake_size = 70.0 # hustaken ligger långt bakom kameran men skuggar ändå gatan
+	sun.directional_shadow_blend_splits = true
 	add_child(sun)
+
+
+## Det som Quality kan stänga av mitt i ett lopp utan att något byggs om.
+func _effects() -> void:
+	env.ssil_enabled = Quality.p.ssil
+	env.ssr_max_steps = int(Quality.p.ssr_steps)
+	for i in _lamps.size():
+		if is_instance_valid(_lamps[i]):
+			_lamps[i].shadow_enabled = i < int(Quality.p.lamp_shadows)
 
 
 ## Riktiga gatlampor (bara pc-profilen): utan skuggor, billiga i Forward+.
@@ -322,8 +341,9 @@ func _apply_quality() -> void:
 	env.ssil_enabled = Quality.p.ssil
 	env.ssr_enabled = Quality.p.ssr
 	env.volumetric_fog_enabled = Quality.p.volumetric_fog
-	RenderingServer.environment_set_volumetric_fog_volume_size(48, 48)
 	sun.shadow_enabled = Quality.p.shadows
+	for m in _wet:
+		m.set_shader_parameter("detail", Quality.p.detail)
 	sun.light_angular_distance = 2.0 if int(Quality.p.shadow_quality) > 1 else 0.0 # mjuka skuggor med få prov ger ett prickmönster
 	sun.directional_shadow_max_distance = Quality.p.shadow_distance
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if int(Quality.p.shadow_quality) == 0 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -333,21 +353,39 @@ func _apply_quality() -> void:
 	street.apply_quality()
 	var posts := Roadside.lamp_posts(track)
 	var n := mini(int(Quality.p.street_lights), posts.size())
-	for i in n:
-		var at: Vector3 = track.point(posts[int(i * posts.size() / float(n))], Roadside.TYPES.stolpe.lat - 1.45)
+	var ring := posts.size() / 2
+	for j in n:
+		var i := int(j * ring / float(n)) if n < ring else j # få lampor: varannan stolpe, runt hela banan
+		var at: Vector3 = track.point(posts[i].x, posts[i].y * (Roadside.TYPES.stolpe.lat - 1.45))
 		if _dark.any(func(q: Vector3) -> bool: return q.distance_to(at) < 3.0):
 			continue
-		var o := OmniLight3D.new()
+		var o: Light3D
+		if int(Quality.p.lamp_shadows) > 0: # käglor med riktiga skuggor
+			var sp := SpotLight3D.new()
+			sp.spot_range = 19.0
+			sp.spot_angle = 68.0
+			sp.spot_angle_attenuation = 0.7
+			sp.rotation_degrees.x = -90.0
+			sp.distance_fade_shadow = 26.0
+			sp.shadow_blur = 1.6
+			sp.shadow_bias = 0.05
+			sp.shadow_caster_mask = 0xFFFFF & ~2
+			o = sp
+		else:
+			var om := OmniLight3D.new()
+			om.omni_range = 17.0
+			o = om
 		o.position = at + Vector3(0, 5.7, 0)
-		o.omni_range = 17.0
 		o.light_color = Color("ffb066")
-		o.light_energy = 4.5
+		o.light_specular = 0.22 # långa stråk i den våta gatan
+		o.light_energy = 13.0 if o is SpotLight3D else 5.0
 		o.light_size = 0.12
-		o.light_volumetric_fog_energy = 1.6
+		o.light_volumetric_fog_energy = 1.0 if o is SpotLight3D else 1.6
 		o.distance_fade_enabled = true
-		o.distance_fade_begin = 70.0
+		o.distance_fade_begin = 52.0 if o is SpotLight3D else 70.0
 		add_child(o)
 		_lamps.append(o)
+	_effects()
 
 
 ## En stolpe har körts ner: lampan slocknar.

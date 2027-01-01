@@ -8,10 +8,14 @@ void vertex() {
 	vec3 cam = CAMERA_POSITION_WORLD;
 	float sp = 0.85 + 0.3 * INSTANCE_CUSTOM.w;
 	vec3 q = INSTANCE_CUSTOM.xyz * BOX + FALL * sp * TIME;
+	// vindbyar: hela regnet driver i sidled och strecken lutar med
+	float g = TIME * 0.55;
+	q.xz += vec2(sin(g) * 5.0 + sin(g * 2.3) * 1.2, cos(g * 0.8) * 2.5);
+	vec3 blow = 0.55 * vec3(cos(g) * 5.0 + cos(g * 2.3) * 2.76, 0.0, -sin(g * 0.8) * 2.0);
 	vec3 w = mod(q - cam + BOX * 0.5, BOX) - BOX * 0.5 + cam;
 	vec3 to = w - cam;
 	float d = length(to);
-	vec3 dir = normalize(FALL);
+	vec3 dir = normalize(FALL * sp + blow);
 	vec3 side = normalize(cross(dir, to / max(d, 0.001)));
 	// aldrig smalare än två bildpunkter, annars bryts strecken upp
 	float px = 2.0 * d / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);

@@ -26,6 +26,7 @@ func setup(cap_: int, mesh: Mesh, mat: Material, life: float, bounce: float, str
 	mm.instance_count = cap
 	multimesh = mm
 	material_override = mat
+	gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	custom_aabb = AABB(Vector3(-200, -5, -200), Vector3(400, 60, 400))
