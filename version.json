@@ -1,6 +1,6 @@
 {
-  "version": "0.7.0",
-  "name": "PICK YOUR POISON",
+  "version": "0.8.0",
+  "name": "LIGHTS ON",
   "shell": "06a3e7d3f198",
-  "notes": "Build your kart from four choices: tires, front, middle and rear, five of each. Every part changes speed, acceleration, grip, armor, ramming and how easily the swarm grabs you. New: bathtub, cage, racer tub, shopping cart, V8, twin mowers, big wing, spike tail, studded tires and wagon wheels. Loose extra parts are still there."
+  "notes": "New driver with a shark-tooth helmet who steers, leans and looks around. Headlights light up the road. Brake lights, exhaust flames, sparks when a wheel is gone and smoke when the engine is dying. Each engine has its own sound. The camera sits closer. In the garage, new parts slam into place and you see what changed."
 }
