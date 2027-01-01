@@ -1,6 +1,6 @@
 {
-  "version": "0.10.0",
-  "name": "WET NEON",
+  "version": "0.10.1",
+  "name": "COUNT THE FIVE",
   "shell": "06a3e7d3f198",
-  "notes": "The wet street now mirrors the houses, windows and neon signs. More neon in more colors, and a brighter, richer picture. Blood pools reflect the street. Zombie clothes look like worn fabric. The first explosion no longer causes a hitch."
+  "notes": "The lap text is gone: the big 5 in the corner counts the laps. One bar goes out for every lap you finish, and it flashes red on the last one."
 }
