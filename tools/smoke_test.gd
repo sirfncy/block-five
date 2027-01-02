@@ -158,14 +158,14 @@ func _server() -> void:
 				ws.send_text(JSON.stringify({"t": "hello", "token": "roktest-token-1"}))
 			seq += 1
 			if seq != 20: # tappa ett paket med flit
-				ws.send_text(JSON.stringify({"t": "i", "s": seq, "x": 0.5, "g": 1, "b": 0, "ts": 1, "r": 12}))
+				ws.send_text(JSON.stringify({"t": "i", "s": seq, "x": 0.5, "g": 1, "b": 0, "h": 1, "ts": 1, "r": 12}))
 			while ws.get_available_packet_count():
 				var m: Dictionary = JSON.parse_string(ws.get_packet().get_string_from_utf8())
 				got[m.t] = m
 		await get_tree().process_frame
 		OS.delay_msec(8)
 	ok(got.has("slot") and got.slot.p == 2, "telefonen får plats P2 (P1 behåller tangentbordet)")
-	ok(is_equal_approx(Players.slots[1].steer, 0.5) and Players.slots[1].gas == 1.0, "ratt och gas når spelet")
+	ok(is_equal_approx(Players.slots[1].steer, 0.5) and Players.slots[1].gas == 1.0 and Players.slots[1].handbrake, "ratt, gas och drift når spelet")
 	ok(got.has("a"), "RTT-svar skickas")
 	var c := Phones.client_for(1)
 	ok(not c.is_empty() and Phones.drop_rate(c) > 0.0, "tappat paket upptäcks via sekvensnummer")
@@ -176,7 +176,7 @@ func _server() -> void:
 		ws.poll()
 		await get_tree().process_frame
 		OS.delay_msec(8)
-	ok(Players.slots[1].source == "phone" and not Players.slots[1].connected and Players.slots[1].gas == 0.0, "tappad kontakt: platsen hålls och gasen släpps")
+	ok(Players.slots[1].source == "phone" and not Players.slots[1].connected and Players.slots[1].gas == 0.0 and not Players.slots[1].handbrake, "tappad kontakt: platsen hålls och gasen släpps")
 	Players.set_source(1, "")
 
 

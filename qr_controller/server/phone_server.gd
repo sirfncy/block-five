@@ -260,6 +260,7 @@ func _message(c: Dictionary, text: String) -> void:
 				s.steer = _num(d, "x", -1, 1)
 				s.gas = _num(d, "g", 0, 1)
 				s.brake = _num(d, "b", 0, 1)
+				s.handbrake = _num(d, "h", 0, 1) > 0.5
 			if seq % 5 == 0:
 				_send(c, {"t": "a", "ts": _num(d, "ts", 0, 1e15)})
 		"k":

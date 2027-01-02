@@ -17,6 +17,10 @@ var _hud: Control
 var _shake := 0.0
 var _bob := 0.0
 var _lean := 0.0 ## kameran lutar in i kurvan
+var _slide := 0.0
+var _drifted := false
+var _hinted := false
+var _into := 0.0
 var _punch := 0.0 ## bilden rycker till av en smäll
 var _flash := 0.0
 var _lock_t := 0.0
@@ -131,6 +135,7 @@ func blast(k: float) -> void:
 	_punch = maxf(_punch, k * 0.8)
 	if k > 0.4:
 		Phones.haptic(slot.index, "hit", k)
+	Players.rumble(slot, k, k, 0.5)
 
 
 func _on_bump(k: float) -> void:
@@ -139,6 +144,7 @@ func _on_bump(k: float) -> void:
 	_flash = maxf(_flash, k)
 	if k > 0.2:
 		Phones.haptic(slot.index, "hit", k)
+	Players.rumble(slot, 0.3 + 0.5 * k, k, 0.12 + 0.2 * k)
 	if car.blood_amount > 0.0 and k < 0.75:
 		# stänk på linsen: högst tre åt gången och mest ute i kanterna, så att vägen syns
 		for i in 2 if _drops.size() < 2 else (1 if _drops.size() < 3 else 0):
@@ -159,10 +165,13 @@ func _on_crushed() -> void:
 	_crush.visible = true
 	_map.visible = false
 	Phones.haptic(slot.index, "crush", 1.0)
+	Players.rumble(slot, 1.0, 1.0, 0.9)
 
 
 func _process(dt: float) -> void:
 	_toast_t -= dt
+	if not locked and (car.drift > 0.4 or car.kicked()):
+		Players.rumble(slot, 0.35 if car.kicked() else 0.16, 0.0, 0.1)
 	_shake = maxf(0.0, _shake - dt * 2.6)
 	_flash = maxf(0.0, _flash - dt * 3.0)
 	for i in range(_drops.size() - 1, -1, -1):
@@ -171,6 +180,11 @@ func _process(dt: float) -> void:
 			_drops.remove_at(i)
 			_drop_age.remove_at(i)
 	_five.lap = race.shown_lap(car)
+	_drifted = _drifted or car.drift > 0.5
+	if not _drifted and not _hinted and _toast_t < -0.4 and slot.human() and race.time > 4.0 and car.speed > 9.0 and not car.out:
+		if not car.track.is_corner(car.track_s) and car.track.is_corner(car.track_s + 26.0):
+			_hinted = true
+			toast({"keyboard": "HOLD SPACE + STEER TO DRIFT", "gamepad": "HOLD B + STEER TO DRIFT"}.get(slot.source, "HOLD DRIFT + STEER IN THE CORNER"))
 	_five.leader = race.leader_color()
 	if locked:
 		_lock_t += dt
@@ -210,7 +224,9 @@ func _chase(dt: float) -> void:
 	fwd = fwd.normalized()
 	var v := car.linear_velocity
 	v.y = 0
-	var heading := (fwd + v.normalized() * clampf(v.length() / 25.0, 0.0, 0.5) * (1.0 if v.dot(fwd) > 0 else 0.0)).normalized()
+	_slide = lerpf(_slide, car.drift, 1.0 - exp(-dt * 5.0))
+	# i en sladd följer kameran färden, så att man ser bilen från sidan och vägen dit man är på väg
+	var heading := (fwd + v.normalized() * lerpf(clampf(v.length() / 25.0, 0.0, 0.5), 1.7, _slide) * (1.0 if v.dot(fwd) > 0 else 0.0)).normalized()
 	var k := clampf(car.speed / 28.0, 0.0, 1.0)
 	var back: bool = race.time < -1.3 or (slot == Players.kb and slot.source == "keyboard" and Input.is_physical_key_pressed(KEY_C))
 	if back: # nedräkningen visar vad som väntar bakom dig, C tittar bakåt under loppet
@@ -228,11 +244,13 @@ func _chase(dt: float) -> void:
 		want = car.track.point(pr.x, signf(pr.y) * (TrackPath.WALL - 0.6)) + Vector3.UP * want.y
 	var w := 1.0 - exp(-dt * 9.0)
 	cam.global_position = cam.global_position.lerp(want, w)
-	_look = _look.lerp(t.origin + heading * 4.0 + Vector3.UP * 0.9, 1.0 - exp(-dt * 14.0))
+	# titta in i kurvan
+	_into = lerpf(_into, car.steer * k * 1.1, 1.0 - exp(-dt * 4.0))
+	_look = _look.lerp(t.origin + heading * 4.0 + heading.cross(Vector3.UP) * _into + Vector3.UP * 0.9, 1.0 - exp(-dt * 14.0))
 	if cam.global_position.distance_squared_to(_look) > 0.1:
 		cam.look_at(_look)
 	_punch = maxf(0.0, _punch - dt * 4.0)
-	cam.fov = lerpf(cam.fov, lerpf(66.0, 84.0, k) - 7.0 * _punch, 1.0 - exp(-dt * (4.0 + 14.0 * _punch)))
+	cam.fov = lerpf(cam.fov, lerpf(66.0, 84.0, k) + 3.0 * _slide + (7.0 if car.kicked() else 0.0) - 7.0 * _punch, 1.0 - exp(-dt * (4.0 + 14.0 * _punch)))
 	_lean = lerpf(_lean, clampf(car.angular_velocity.y * car.speed * 0.0026, -0.05, 0.05), 1.0 - exp(-dt * 5.0))
 	cam.rotate_object_local(Vector3.BACK, _lean)
 	var rough := smoothstep(0.35, 1.0, k) * 0.0011 # vägen känns i hög fart

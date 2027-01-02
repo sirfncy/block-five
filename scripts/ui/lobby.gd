@@ -45,7 +45,7 @@ func _ready() -> void:
 	_cards = HBoxContainer.new()
 	_cards.add_theme_constant_override("separation", 14)
 	_at(_cards, 0.04, 0.785, 0.745, 0.935)
-	var help := Brand.label("P1: WASD OR ARROWS, SPACE = HANDBRAKE, C = LOOK BACK     F3 = STATS     F11 = FULLSCREEN", 16, Color("8d8884"))
+	var help := Brand.label("P1: WASD OR ARROWS, SPACE + STEER = DRIFT, C = LOOK BACK     F3 = STATS     F11 = FULLSCREEN", 16, Color("8d8884"))
 	_at(help, 0.045, 0.952, 0.9, 0.985)
 	# QR-panelen
 	var side := VBoxContainer.new()

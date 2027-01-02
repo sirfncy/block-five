@@ -21,7 +21,7 @@ func _ready() -> void:
 	add_child(main)
 	await wait(0.4)
 	var r: Race
-	if not Quality.arg("only") in ["hero", "solo", "crush", "boom"]:
+	if not Quality.arg("only") in ["hero", "solo", "crush", "boom", "drift"]:
 		Players.set_source(1, "bot")
 		await wait(0.2)
 		await shot("1_lobby")
@@ -69,7 +69,7 @@ func _ready() -> void:
 		main.spray()
 		await wait(1.9)
 		await shot("3_spray")
-	if not Quality.arg("only") in ["hero", "solo", "boom"]:
+	if not Quality.arg("only") in ["hero", "solo", "boom", "drift"]:
 		for i in 4:
 			Players.set_source(i, "bot")
 		main.race(false)
@@ -108,6 +108,44 @@ func _ready() -> void:
 		main._race.cars[0].crush()
 		await wait(3.6)
 		await shot("6b_krossad_solo")
+		get_tree().quit()
+		return
+	if Quality.arg("only") == "drift": # en sladd genom första hörnet
+		r = main._race
+		var d := r.cars[0]
+		r.bots.clear()
+		r.front.spawning = false
+		r.swarm.front_s = -60.0
+		d.slot.source = "phone" # en människa, så att tipset visas
+		r.hazards._told[r.views[0]] = true # tunntipset ska inte ligga i vägen
+		d.place(38.0, 3.0)
+		d.linear_velocity = -d.global_basis.z * 19.0
+		r.views[0].snap()
+		var n := 0
+		for k in 60 * 4:
+			d.slot.gas = 1.0
+			var on := d.track_s > 62.0
+			d.slot.handbrake = on and d.track_s < 69.0
+			d.slot.steer = -1.0 if on and d.global_rotation.y < 0.1 and d.track_s < 92.0 else 0.0
+			await get_tree().physics_frame
+			if d.track_s > [60.0, 70.0, 77.0, 85.0, 94.0, 1e9][n]:
+				print("SLADD %d: %.0f grader, %.0f km/h, varv %.2f, lutning %s" % [n, rad_to_deg(d.slip), d.speed * 3.6, d.rpm, d._tilt])
+				await shot("14_sladd_%d" % n)
+				n += 1
+		# sladdtipset inför andra hörnet, för den som inte har sladdat än
+		r.views[0]._drifted = false
+		r.views[0]._hinted = false
+		d.slot.handbrake = false
+		d.slot.steer = 0.0
+		var s := 100.0
+		while not r.track.is_corner(s):
+			s += 1.0
+		d.place(s - 52.0, -1.0)
+		d.linear_velocity = -d.global_basis.z * 15.0
+		r.views[0].snap()
+		await wait(2.2)
+		print("TIPS visat: %s" % r.views[0]._hinted)
+		await shot("14_tips")
 		get_tree().quit()
 		return
 	if Quality.arg("only") == "boom":

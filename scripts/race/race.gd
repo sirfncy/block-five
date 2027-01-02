@@ -329,9 +329,9 @@ func _audio(dt: float) -> void:
 			far = 0.0
 			for v in views:
 				far = maxf(far, 1.0 - v.car.global_position.distance_to(c.global_position) / 45.0)
-		Sfx.engine(i, 0.0 if c.out or c.done() else far * (0.16 + 0.2 * c.slot.gas) / sqrt(cars.size()), 0.55 + absf(c.speed) / 19.0 + 0.12 * c.slot.gas, c.motor())
+		Sfx.engine(i, 0.0 if c.out or c.done() else far * (0.16 + 0.2 * c.slot.gas) / sqrt(cars.size()), 0.5 + 1.25 * c.rpm, c.motor())
 		var side := absf(c.linear_velocity.dot(c.global_basis.x))
-		_skid[i] = lerpf(_skid[i], 0.0 if c.out or c.global_position.y > 1.2 else smoothstep(1.4, 6.0, side), 1.0 - exp(-dt * 9.0))
+		_skid[i] = lerpf(_skid[i], 0.0 if c.out or c.global_position.y > 1.2 else maxf(smoothstep(1.2, 5.0, side), smoothstep(0.35, 1.0, c.scrub) * 0.45), 1.0 - exp(-dt * 12.0))
 		Sfx.skid(i, far * 0.34 * _skid[i] / sqrt(cars.size()), 0.8 + side * 0.03)
 		if not c.out and not c.puppet:
 			near = minf(near, swarm.gap_to(c))

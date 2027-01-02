@@ -12,6 +12,7 @@ signal dropped(lost: Array, vel: Vector3) ## index i all_parts(), till nätverke
 const HUB_UP := 0.35
 const TRAVEL := 0.12
 const SAG := 0.06
+const GEARS: Array[float] = [8.5, 14.5, 21.0, 32.0] ## m/s där varje växel varvar ut
 
 var slot: PlayerSlot
 var build: Build
@@ -68,6 +69,17 @@ var _flip_t := 0.0
 var _latch_t := 0.0
 var _lat_g := 0.0
 var _air := 0.0
+var drift := 0.0 ## 0..1, sladden som föraren själv startat med handbromsen
+var slip := 0.0 ## vinkeln mellan nosen och färden, + = nosen pekar till vänster om färden
+var rpm := 0.25 ## motorns varvtal 0..1, följer växlarna
+var scrub := 0.0 ## 0..1, framdäcken skrapar för att man svänger mer än greppet räcker
+var _gear := 0
+var _drift_on := false
+var _drift_dir := 1.0 ## +1 = vänsterkurva
+var _drift_t := 0.0
+var _kick := 0.0 ## sekunder kvar av knuffen ut ur en lång sladd
+var _tilt := Vector2.ZERO ## karossens lutning: x = nos, y = sida
+var _sus := {} ## hjulens fjädringsläge innan karossens lutning räknats bort
 var _tumble := 0.0 ## nyss sprängd: ingen hjälp i luften
 var _drags := false ## kedjorna på taggsvansen släpar i marken
 var top_seen := 0.0
@@ -178,11 +190,36 @@ func looks() -> void:
 		_spray.emitting = Quality.p.mist
 
 
+## Karossen kränger i kurvan, niger på gas och dyker på broms. Hjulen står kvar på vägen.
+func _lean(dt: float) -> void:
+	var want := Vector2(clampf(-_acc.z, -1.0, 1.0) * 0.028, clampf(_acc.x, -1.3, 1.3) * 0.038)
+	if grounded == 0 and not puppet or out:
+		want = Vector2.ZERO
+	_tilt = _tilt.lerp(want, 1.0 - exp(-dt * 8.0))
+	visual.rotation = Vector3(_tilt.x, 0, _tilt.y)
+	for w in stats.wheels:
+		if _sus.has(w.i):
+			visual.nodes[w.i].position.y = _sus[w.i] + w.pos.z * _tilt.x - w.pos.x * _tilt.y
+
+
+## Växlarna: varvet stiger genom växeln och faller när nästa går i.
+func _shift(gas: float, dt: float) -> void:
+	var v := absf(speed)
+	if _gear < GEARS.size() - 1 and v > GEARS[_gear] * 0.97:
+		_gear += 1
+	elif _gear > 0 and v < GEARS[_gear - 1] * 0.8:
+		_gear -= 1
+	var want := clampf(v / GEARS[_gear], 0.0, 1.0) * 0.78 + 0.1 * gas + 0.14
+	if grounded == 0 and not puppet or drift > 0.3: # hjulen släpper: motorn rusar
+		want += 0.16 * gas
+	rpm = lerpf(rpm, minf(want, 1.15), 1.0 - exp(-dt * 11.0))
+
+
 ## Vattenröken följer farten, och bara när bilen har marken under sig.
 func _process(dt: float) -> void:
 	_alive(dt)
 	if _spray and _spray.visible:
-		_spray.amount_ratio = 0.0 if global_position.y > 1.2 else clampf((linear_velocity.length() - 3.0) / 16.0, 0.0, 1.0)
+		_spray.amount_ratio = 0.0 if global_position.y > 1.2 else clampf((linear_velocity.length() - 3.0) / 16.0 * (0.6 + 0.4 * smoothstep(0.08, 0.4, absf(slip))), 0.0, 1.0)
 
 
 ## Föraren, bakljusen, lågorna, gnistorna och röken. Fungerar även för bilar från andra datorer,
@@ -203,6 +240,8 @@ func _alive(dt: float) -> void:
 	if out or latched > 0 or caught > 0.15: # något har tag i bilen: titta dit
 		visual.look = Vector3(0.6 * sin(Time.get_ticks_msec() * 0.002), 0.3, -3.0 if latched > 0 and caught < 0.15 else 4.0)
 	visual.drive(steer, _acc.x, _acc.z, dt)
+	_lean(dt)
+	_shift(gas, dt)
 	# släpper man gasen i fart smäller det i avgasröret
 	if _was_gas > 0.6 and gas < 0.3 and absf(speed) > 7.0 and visual.pipes > 0 and _fire < 0.3:
 		_fire = 1.0
@@ -285,6 +324,10 @@ func place(s: float, lat: float) -> void:
 	reset_physics_interpolation()
 
 
+func kicked() -> bool:
+	return _kick > 0.0
+
+
 func lap() -> int:
 	return clampi(int(floor(progress / track.length)) + 1, 1, Brand.LAPS)
 
@@ -336,11 +379,12 @@ func _follow(dt: float) -> void:
 	progress = net_progress + maxf(0.0, net_v.dot(track.dir(pr.x))) * age
 	speed = net_v.dot(-global_basis.z)
 	steer = lerpf(steer, _net_steer, 0.3)
+	_read_slip(net_v)
 	var wheel_ang := steer * lerpf(0.58, 0.15, clampf(absf(speed) / 26.0, 0.0, 1.0))
 	for w in stats.wheels:
 		var node: Node3D = visual.nodes[w.i]
 		var hub := to_global(Vector3(w.pos.x, HUB_UP, w.pos.z)).y
-		node.position.y = clampf(HUB_UP - hub + w.r, -TRAVEL + 0.02, TRAVEL + 0.1)
+		_sus[w.i] = clampf(HUB_UP - hub + w.r, -TRAVEL + 0.02, TRAVEL + 0.1)
 		_roll(w.i, w.r, speed, dt)
 		if w.pos.z < stats.com.z:
 			node.rotation.y = -wheel_ang
@@ -370,6 +414,7 @@ func _drive(dt: float) -> void:
 	var fwd := -b.z
 	var v := linear_velocity
 	speed = v.dot(fwd)
+	scrub = 0.0
 	top_seen = maxf(top_seen, speed)
 	var gas := 0.0
 	var brake := 0.0
@@ -380,7 +425,10 @@ func _drive(dt: float) -> void:
 		brake = slot.brake
 		hand = slot.handbrake
 		want = slot.steer
-	steer = move_toward(steer, want, dt * (4.5 if absf(want) < absf(steer) else 3.4))
+	# snabbt på, ännu snabbare av. Trögare i hög fart så att ett knapptryck räcker för att byta fil
+	steer = move_toward(steer, want, dt * (9.0 if absf(want) < absf(steer) or want * steer < 0.0 else lerpf(7.5, 2.8, clampf(absf(speed) / 24.0, 0.0, 1.0))))
+	_read_slip(v)
+	_drift_step(dt, gas, hand, v)
 	var ang := steer * lerpf(0.58, 0.15, clampf(absf(speed) / 26.0, 0.0, 1.0))
 	var steer_fwd := fwd.rotated(b.y, -ang)
 	var n := stats.wheels.size()
@@ -402,13 +450,13 @@ func _drive(dt: float) -> void:
 		var h := space.intersect_ray(q)
 		var node: Node3D = visual.nodes[i]
 		if h.is_empty() or h.normal.dot(b.y) < 0.4:
-			node.position.y = lerpf(node.position.y, -TRAVEL + 0.02, 0.2)
+			_sus[i] = lerpf(_sus.get(i, 0.0), -TRAVEL + 0.02, 0.2)
 			_roll(i, w.r, speed, dt)
 			continue
 		grounded += 1
 		var dist := from.distance_to(h.position)
 		var comp := reach - dist
-		node.position.y = lerpf(node.position.y, HUB_UP - dist + w.r, 0.5)
+		_sus[i] = lerpf(_sus.get(i, 0.0), HUB_UP - dist + w.r, 0.5)
 		var rel: Vector3 = h.position - com_g
 		var vp := v + angular_velocity.cross(rel)
 		var share := mass / n
@@ -456,13 +504,60 @@ func _drive(dt: float) -> void:
 		apply_central_force(-flat.normalized() * mass * stats.roll)
 	if grounded > 0:
 		apply_central_force(-b.y * stats.down * speed * speed * 0.6)
-		# lite hjälp så att tangentbord räcker: dra gir-hastigheten mot dit ratten pekar
-		var want_yaw := -steer * clampf(speed * 0.2, -1.0, 1.0) * lerpf(2.1, 1.15, clampf(absf(speed) / 25.0, 0, 1)) * clampf(stats.mu, 0.4, 1.25)
-		apply_torque(b.y * (want_yaw - angular_velocity.dot(b.y)) * inertia.y * 4.0)
+		# nosen följer ratten, men aldrig snabbare än däcken orkar böja färden
+		var bite := stats.mu * RigStats.G * (1.0 + stats.down * speed * speed / maxf(mass * RigStats.G, 1.0))
+		var turn := bite / maxf(absf(speed), 3.0)
+		var ask := -speed * tan(ang) / 1.9
+		var want_yaw := clampf(ask, -turn * 1.06, turn * 1.06)
+		# mer ratt än grepp: framdäcken skrapar av fart, så att man kommer runt även utan att bromsa
+		scrub = clampf((absf(ask) / turn - 1.3) * 0.6, 0.0, 1.0) * (1.0 - drift)
+		apply_central_force(-flat.normalized() * mass * bite * 0.62 * scrub)
+		if speed > 4.0: # rätar upp sig själv när bakvagnen släpper
+			want_yaw -= 3.5 * signf(slip) * maxf(absf(slip) - 0.07, 0.0)
+		if drift > 0.0:
+			var into := clampf(-steer * _drift_dir, -1.0, 1.0)
+			var goal := _drift_dir * (0.4 + 0.2 * into + (0.12 if hand else 0.0))
+			want_yaw = lerpf(want_yaw, _drift_dir * turn * (0.85 + 0.25 * into) + 4.5 * (goal - slip), drift)
+			# sladden ska svänga minst lika bra som greppet, och inte äta upp farten
+			var go := flat.normalized()
+			var in_ := Vector3(go.z, 0, -go.x) * _drift_dir
+			var side := absf(sin(slip))
+			apply_central_force((in_ * (1.0 - cos(slip) + 0.14 * maxf(into, 0.0)) + go * side * 0.8 * gas) * bite * mass * drift * grounded / maxf(n, 1))
+		apply_torque(b.y * (want_yaw - angular_velocity.dot(b.y)) * inertia.y * 9.0)
+		if _kick > 0.0:
+			_kick -= dt
+			apply_central_force(fwd * mass * 5.0)
 	# klängande kroppar och svärm bromsar
 	var hold := latched * 170.0 * (1.0 - guard()) + swarm_drag * mass * 9.0
 	if hold > 0.0 and flat.length() > 0.5:
 		apply_central_force(-flat.normalized() * minf(hold, mass * flat.length() * 4.0))
+
+
+func _read_slip(v: Vector3) -> void:
+	var along := v.dot(-global_basis.z)
+	slip = atan2(v.dot(global_basis.x), along) if along > 2.5 else 0.0
+
+
+## Handbroms + ratt startar en sladd. Den håller så länge man gasar och svänger in i den,
+## rätar upp sig när man släpper ratten och ger en knuff framåt om den var lång.
+func _drift_step(dt: float, gas: float, hand: bool, v: Vector3) -> void:
+	var fast := v.length()
+	if not _drift_on:
+		if hand and absf(steer) > 0.25 and speed > 7.0 and grounded >= 2:
+			_drift_on = true
+			_drift_dir = -signf(steer)
+			_drift_t = 0.0
+	else:
+		_drift_t += dt
+		var into := -steer * _drift_dir
+		var lost := fast < 5.5 or grounded < 2 or absf(slip) > 1.25 or out
+		if lost or (not hand and (into < 0.12 or gas < 0.2)):
+			_drift_on = false
+			if not lost and gas > 0.5 and _drift_t > 0.75:
+				_kick = minf(_drift_t * 0.28, 0.5)
+				_fire = 1.0
+				Sfx.play("backfire", 0.45, 0.9)
+	drift = move_toward(drift, 1.0 if _drift_on else 0.0, dt * (9.0 if _drift_on else 5.0))
 
 
 func _roll(i: int, r: float, v: float, dt: float) -> void:

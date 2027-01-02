@@ -19,6 +19,7 @@ const PAD := {
 	JOY_BUTTON_BACK: "test", JOY_BUTTON_START: "done",
 }
 
+var _rumble := {} ## handkontroll -> [styrka, slutar vid ms]
 var slots: Array[PlayerSlot] = []
 var difficulty := "Dusk"
 var kb: PlayerSlot ## platsen som har tangentbordet
@@ -133,6 +134,7 @@ func _physics_process(_dt: float) -> void:
 	for s in slots:
 		if s.source == "gamepad":
 			s.steer = _dead(Input.get_joy_axis(s.device, JOY_AXIS_LEFT_X))
+			s.steer *= lerpf(0.55, 1.0, absf(s.steer)) # fint kring mitten, fullt utslag i kanten
 			s.gas = Input.get_joy_axis(s.device, JOY_AXIS_TRIGGER_RIGHT)
 			s.brake = Input.get_joy_axis(s.device, JOY_AXIS_TRIGGER_LEFT)
 			if Input.is_joy_button_pressed(s.device, JOY_BUTTON_A):
@@ -157,6 +159,18 @@ func _physics_process(_dt: float) -> void:
 
 func _key(k: Key) -> bool:
 	return Input.is_physical_key_pressed(k)
+
+
+## Skakar spelarens handkontroll. En svag skakning tar aldrig över en stark som pågår.
+func rumble(s: PlayerSlot, weak: float, strong: float, sec: float) -> void:
+	if s.source != "gamepad" or s.device < 0:
+		return
+	var now := Time.get_ticks_msec()
+	var on: Array = _rumble.get(s.device, [0.0, 0])
+	if now < int(on[1]) and weak + strong < float(on[0]):
+		return
+	_rumble[s.device] = [weak + strong, now + int(sec * 1000.0)]
+	Input.start_joy_vibration(s.device, clampf(weak, 0.0, 1.0), clampf(strong, 0.0, 1.0), sec)
 
 
 func _dead(v: float) -> float:

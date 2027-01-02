@@ -1,7 +1,7 @@
 "use strict";
 // BLOCK FIVE telefonkontroll. Fast sändningstakt, sekvensnummer, återanslutning med backoff.
 const RATE = 30, $ = (id) => document.getElementById(id), body = document.body;
-const input = { x: 0, g: 0, b: 0 };
+const input = { x: 0, g: 0, b: 0, h: 0 };
 let ws = null, seq = 0, rtt = 0, tries = 0, timer = 0, slot = 0, out = false, screenName = "lobby", lastRx = 0;
 
 let token = "";
@@ -82,13 +82,14 @@ stick.addEventListener("pointermove", (e) => { if (e.pointerId === sid) steer(e)
 const letGo = (e) => { if (e.pointerId === sid) { sid = null; input.x = 0; knob.style.transform = ""; } };
 stick.addEventListener("pointerup", letGo); stick.addEventListener("pointercancel", letGo);
 
-// --- Pedaler: man kan glida mellan gas och broms utan att lyfta tummen
+// --- Pedaler: man kan glida mellan gas, drift och broms utan att lyfta tummen
 const pedals = $("pedals"), feet = new Map();
 function foot(e) { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.closest ? (el.closest("[data-pedal]") || {}).id : null; }
 function press() {
   const on = [...feet.values()];
-  input.g = on.includes("gas") ? 1 : 0; input.b = on.includes("brake") ? 1 : 0;
-  $("gas").classList.toggle("on", !!input.g); $("brake").classList.toggle("on", !!input.b);
+  input.h = on.includes("drift") ? 1 : 0; input.g = on.includes("gas") || input.h ? 1 : 0; // drift gasar också, så att tummen räcker till
+  input.b = on.includes("brake") ? 1 : 0;
+  $("gas").classList.toggle("on", !!input.g); $("drift").classList.toggle("on", !!input.h); $("brake").classList.toggle("on", !!input.b);
 }
 pedals.addEventListener("pointerdown", (e) => { pedals.setPointerCapture(e.pointerId); feet.set(e.pointerId, foot(e)); press(); });
 pedals.addEventListener("pointermove", (e) => { if (feet.has(e.pointerId)) { const f = foot(e); if (f) { feet.set(e.pointerId, f); press(); } } });
@@ -113,7 +114,7 @@ setInterval(() => {
   if (!ws || ws.readyState !== 1 || !slot) return;
   seq++; // hoppas en sändning över syns det som "drop" i spelets F3-ruta
   if (ws.bufferedAmount > 600) return; // skicka hellre nästa färska läge än en kö av gamla
-  send({ t: "i", s: seq, x: +input.x.toFixed(3), g: input.g, b: input.b, ts: +performance.now().toFixed(1), r: +rtt.toFixed(1) });
+  send({ t: "i", s: seq, x: +input.x.toFixed(3), g: input.g, b: input.b, h: input.h, ts: +performance.now().toFixed(1), r: +rtt.toFixed(1) });
 }, 1000 / RATE);
 setInterval(() => { if (ws && ws.readyState === 1 && slot && Date.now() - lastRx > 3000) { ws.onclose = null; ws.close(); retry(); } }, 1000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) release(); else if (!ws || ws.readyState !== 1) { tries = 0; connect(); } });

@@ -18,7 +18,7 @@ main{flex:1;display:none;min-height:0}
 #pedals{flex:1.05;display:flex;gap:10px;padding:10px}
 #pedals div{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--concrete);font-size:clamp(24px,5vw,40px)}
 #pedals b{font-weight:400;pointer-events:none}#pedals small{color:var(--dim);font-size:15px;pointer-events:none}
-#brake{flex:.8}#gas{flex:1.2}
+#brake{flex:.8}#pedals #go{flex:1.2;background:none;align-items:stretch;gap:10px}#drift{flex:.62}#gas{flex:1}#drift.on{background:var(--c);color:var(--asphalt)}#drift.on small{color:var(--asphalt)}
 #gas.on{background:var(--c);color:var(--asphalt)}#brake.on{background:var(--chalk);color:var(--asphalt)}#brake.on small{color:var(--asphalt)}
 #menu{gap:14px;padding:12px}
 button{font:inherit;font-size:18px;color:var(--chalk);background:var(--concrete);border:0;border-radius:0;min-height:40px;touch-action:none;clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%)}
