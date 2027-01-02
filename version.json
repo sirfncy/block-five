@@ -1,6 +1,6 @@
 {
-  "version": "0.10.1",
-  "name": "COUNT THE FIVE",
+  "version": "0.11.0",
+  "name": "SIDEWAYS",
   "shell": "06a3e7d3f198",
-  "notes": "The lap text is gone: the big 5 in the corner counts the laps. One bar goes out for every lap you finish, and it flashes red on the last one."
+  "notes": "Drifting is here: handbrake + steer, hold the gas, then straighten up for a kick. Sharper steering, more grip in corners, leaning karts, gamepad rumble and a DRIFT pedal on phones."
 }
