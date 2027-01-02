@@ -145,6 +145,16 @@ func _server() -> void:
 	print("QR-servern")
 	ok(Phones.port > 0, "servern lyssnar på " + Phones.url)
 	ok(QrCode.encode(Phones.url).size() >= 21, "QR-kod skapad")
+	var whole := 0
+	for n in Phones.PICS: # alla bilder ska komma fram hela
+		var http := HTTPRequest.new()
+		add_child(http)
+		http.request("http://127.0.0.1:%d/%s.webp" % [Phones.port, n])
+		var res: Array = await http.request_completed
+		if res[1] == 200 and res[3].size() > 1000 and res[3] == FileAccess.get_file_as_bytes(Phones.WEB + n + ".bin"):
+			whole += 1
+		http.queue_free()
+	ok(whole == Phones.PICS.size(), "mobilens bilder skickas hela (%d av %d)" % [whole, Phones.PICS.size()])
 	var ws := WebSocketPeer.new()
 	ws.connect_to_url("ws://127.0.0.1:%d" % (Phones.port + 1))
 	Players.set_source(1, "")

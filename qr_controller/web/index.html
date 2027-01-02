@@ -10,30 +10,33 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body data-ws="{{WS_PORT}}" data-mode="connect">
+<div id="floor"><i class="splat s1"></i><i class="splat s2"></i></div>
+
 <header>
-  <b class="brand">BLOCK <span>FIVE</span></b>
-  <span id="who"><i id="chip"></i><b id="pnum">P–</b></span>
+  <svg id="five" viewBox="0 0 72 100" aria-hidden="true"><path d="M0 0H72L67 18H0z"/><path d="M0 20.5H21.6V39.5H0z"/><path d="M0 42H60.5L72 51V60H0z"/><path d="M49 62.5H72V79.5H49z"/><path d="M0 82H72L61 100H0z"/></svg>
+  <b id="pnum" class="paint">P–</b>
+  <b id="place" class="worn"></b>
   <span id="info"></span>
-  <span id="net">–</span>
+  <span id="net"><em id="ms"></em><i></i><i></i><i></i><i></i></span>
 </header>
 
 <main id="drive">
-  <section id="stick" aria-label="Steering"><div id="ring"><div id="knob"></div></div><small>STEER</small></section>
+  <section id="stick" aria-label="Steering"><div id="wheel"><i class="tint"></i></div><small>STEER</small></section>
   <section id="pedals">
-    <div id="brake" data-pedal="b"><b>BRAKE</b><small>REVERSE</small></div>
+    <div id="brake" class="pedal" data-pedal="b"><span><b>BRAKE</b><small>REVERSE</small></span></div>
     <div id="go">
-      <div id="drift" data-pedal="h"><b>DRIFT</b><small>STEER + TAP</small></div>
-      <div id="gas" data-pedal="g"><b>GAS</b></div>
+      <div id="drift" class="pedal" data-pedal="h"><span><i class="tint"></i><b class="worn">DRIFT</b><small>HOLD + STEER</small></span></div>
+      <div id="gas" class="pedal" data-pedal="g"><span><b class="paint">GAS</b></span></div>
     </div>
   </section>
 </main>
 
 <main id="menu">
   <section class="pad">
-    <button data-k="up">▲</button><button data-k="left">◀</button><button data-k="right">▶</button><button data-k="down">▼</button>
+    <button data-k="up" aria-label="Up"><i class="ar u"></i></button><button data-k="left" aria-label="Left"><i class="ar l"></i></button><button data-k="right" aria-label="Right"><i class="ar r"></i></button><button data-k="down" aria-label="Down"><i class="ar d"></i></button>
   </section>
   <section class="keys" id="garagekeys">
-    <button data-k="prev">◀ PART</button><button data-k="next">PART ▶</button>
+    <button data-k="prev"><i class="ar l"></i>PART</button><button data-k="next">PART<i class="ar r"></i></button>
     <button data-k="low">LOWER</button><button data-k="high">HIGHER</button>
     <button data-k="ok" class="hot">PLACE</button><button data-k="back">REMOVE</button>
     <button data-k="mirror">MIRROR</button><button data-k="preset">TEMPLATE</button>
@@ -41,13 +44,19 @@
     <button data-k="test">TEST DRIVE</button><button data-k="done" class="go">READY</button>
   </section>
   <section class="keys" id="simplekeys">
-    <button data-k="left">◀</button><button data-k="right">▶</button>
+    <button data-k="left" aria-label="Left"><i class="ar l"></i></button><button data-k="right" aria-label="Right"><i class="ar r"></i></button>
     <button data-k="ok" class="go wide">OK</button>
   </section>
 </main>
 
-<div id="msg"><div id="logo"><i>BLOCK FIVE</i><img src="/title.png" alt="Zombie Run"></div><b id="msgtext">CONNECTING</b><small id="msgsub"></small></div>
-<div id="rotate">ROTATE YOUR PHONE</div>
+<div id="msg">
+  <i id="drips"></i><i id="hand"></i>
+  <div id="logo"><b class="worn">BLOCK FIVE</b><i></i></div>
+  <b id="msgtext" class="worn">CONNECTING</b><small id="msgsub"></small>
+  <div id="load"><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+<div id="rotate"><b class="paint">ROTATE YOUR PHONE</b></div>
+<div id="gore"></div>
 <div id="flash"></div>
 <script src="/app.js"></script>
 </body>

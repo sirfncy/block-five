@@ -5,11 +5,12 @@ extends Node
 signal clients_changed
 
 const WEB := "res://qr_controller/web/"
-const FILES := {"/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/style.css": ["style.css", "text/css"], "/font.ttf": ["font.bin", "font/ttf"], "/title.png": ["title.bin", "image/png"]}
+const FILES := {"/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/style.css": ["style.css", "text/css"], "/font.ttf": ["font.bin", "font/ttf"]}
+const PICS: Array[String] = ["wheel", "wheel_c", "gas", "brake", "drift", "drift_c", "floor", "splats", "drips", "hand", "paint", "title", "worn"] ## /namn.webp, från tools/build_phone.py
 const BASE_PORT := 5055
 const RATE_MS := 1000.0 / 30.0
 const MENU: Array[String] = ["up", "down", "left", "right", "ok", "back", "prev", "next", "high", "low", "mirror", "preset", "mode", "test", "done"]
-const MAX_CONNS := 24
+const MAX_CONNS := 48 # fyra mobiler hämtar sex bilder åt gången
 
 var joinable := true
 var p1_prefers_phone := false
@@ -283,7 +284,7 @@ func _serve_http() -> void:
 		if _conns.size() >= MAX_CONNS:
 			t.disconnect_from_host()
 		else:
-			_conns.append({"tcp": t, "buf": PackedByteArray(), "t": Time.get_ticks_msec(), "done": false})
+			_conns.append({"tcp": t, "buf": PackedByteArray(), "out": PackedByteArray(), "at": 0, "t": Time.get_ticks_msec(), "done": false})
 	for i in range(_conns.size() - 1, -1, -1):
 		var c := _conns[i]
 		var tcp: StreamPeerTCP = c.tcp
@@ -298,21 +299,29 @@ func _serve_http() -> void:
 			c.buf.append_array(tcp.get_data(mini(n, 8192))[1])
 			var req: String = c.buf.get_string_from_ascii()
 			if req.contains("\r\n\r\n"):
-				_reply(tcp, req)
+				c.out = _reply(req)
 				c.done = true
-				c.t = Time.get_ticks_msec() - 2000 # låt svaret hinna ut, stäng sedan
+		if c.done and c.at < c.out.size(): # en bit i taget, så att en seg mobil aldrig stoppar spelet
+			var sent: Array = tcp.put_partial_data(c.out.slice(c.at, c.at + 65536))
+			if sent[0] == OK and sent[1] > 0:
+				c.at += sent[1]
+				c.t = Time.get_ticks_msec() - (2000 if c.at >= c.out.size() else 0) # allt skickat: låt det hinna fram, stäng sedan
 
 
-func _reply(tcp: StreamPeerTCP, req: String) -> void:
+func _reply(req: String) -> PackedByteArray:
 	var path := req.get_slice(" ", 1).get_slice("?", 0)
 	var code := "404 Not Found"
 	var type := "text/plain"
 	var body := "Not found".to_utf8_buffer()
-	if req.begins_with("GET ") and FILES.has(path): # bara dessa fyra filer går att hämta
+	if req.begins_with("GET ") and path.ends_with(".webp") and path.trim_prefix("/").trim_suffix(".webp") in PICS: # bara filerna i listorna går att hämta
+		body = FileAccess.get_file_as_bytes(WEB + path.get_file().get_basename() + ".bin")
+		code = "200 OK"
+		type = "image/webp"
+	elif req.begins_with("GET ") and FILES.has(path):
 		body = FileAccess.get_file_as_bytes(WEB + FILES[path][0])
-		if path != "/font.ttf" and path != "/title.png":
+		if path != "/font.ttf":
 			body = body.get_string_from_utf8().replace("{{WS_PORT}}", str(port + 1)).to_utf8_buffer()
 		code = "200 OK"
 		type = FILES[path][1]
 	var head := "HTTP/1.1 %s\r\nContent-Type: %s; charset=utf-8\r\nContent-Length: %d\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n" % [code, type, body.size()]
-	tcp.put_data(head.to_utf8_buffer() + body)
+	return head.to_utf8_buffer() + body
